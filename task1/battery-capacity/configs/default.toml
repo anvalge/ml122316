@@ -1,0 +1,30 @@
+# Параметры эксперимента. Единицы: А·ч, В, А, с, °C.
+seed = 0                 # начальное число; повторные запуски идут с seed, seed+1, ...
+n_runs = 5               # число независимых запусков случайной CV (оценка интерполяции)
+n_bootstrap = 200        # число бутстреп-выборок для устойчивости коэффициентов
+
+[data]
+# NASA PCoE Battery Data Set (архив целиком, внутри «1. BatteryAgingARC-FY08Q4.zip»)
+url = "https://phm-datasets.s3.amazonaws.com/NASA/5.+Battery+Data+Set.zip"
+archive_sha256 = "82302a7db4fc1b34e0b6676326610438d43b816bdf11a69d1d012a464ef2f92e"
+inner_zip = "5. Battery Data Set/1. BatteryAgingARC-FY08Q4.zip"
+raw_dir = "data/raw"
+processed_dir = "data/processed"
+
+[data.mat_sha256]
+B0005 = "0eae4585baf3f200c09fe24c5ab884f1889679fc75206ca1aa19da704104f0b0"
+B0006 = "fa818ab4db5db8ab21e910b6dd6c3e20d3761bb9672089e1a4de8f96074616c5"
+B0007 = "d022afa086efaf54ab5b63f05220f5be178c8027e2fa8d68589db0e85a441a3b"
+B0018 = "d1e6c923a43ea1c9666b3a90bbb521757a067fd60b4d17dbfaa49c50b179da69"
+
+[split]
+train_batteries = ["B0005", "B0006", "B0007"]
+other_battery = "B0018"  # целиком отложенный аккумулятор
+train_fraction = 0.6     # доля первых по времени циклов каждого аккумулятора в обучении
+cv_folds = 5             # фолды CV на обучающей части
+cv_block = 10            # циклов в блоке: соседние циклы не делятся между фолдами
+
+[model]
+degrees = [1, 2, 3]
+alphas_log10 = [-6.0, 1.0, 29]   # сетка np.logspace(start, stop, num)
+l1_ratio = 0.5                    # Elastic Net

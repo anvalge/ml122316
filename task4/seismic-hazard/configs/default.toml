@@ -1,0 +1,68 @@
+# Параметры эксперимента. Задача 4, вариант 19: UCI Seismic Bumps, классификация.
+# Все входные величины относятся к предыдущей смене; цель --- толчок > 1e4 Дж в следующую смену.
+seed = 0                 # начальное число для разбиений; запуск r сети использует seed + r
+n_jobs = 4               # число параллельных процессов (по одному потоку torch на процесс)
+
+[data]
+# Сервер UCI недоступен из среды сборки, поэтому файл берётся из копии исходного ARFF UCI
+# (тот же заголовок и 2584 строки); загрузчик сверяет sha256 и список атрибутов.
+url = "https://raw.githubusercontent.com/WinVector/NestedModelsTalk/main/seismic-bumps.arff"
+source = "https://archive.ics.uci.edu/dataset/266/seismic+bumps"
+sha256 = "aabe512fab65b36d1dfb462650b75cfd8d99d8cc2723e8ecb4e6f5e1caccd5a7"
+raw_file = "data/raw/seismic-bumps.arff"
+processed_dir = "data/processed"
+
+[split]
+test_size = 0.25         # стратифицированная отложенная тестовая часть, используется один раз
+val_size = 0.2           # доля проверочной части внутри обучающей (ранняя остановка, порог)
+sens_folds = 5           # StratifiedKFold на обучающей части для исследования чувствительности
+cv_folds = 5             # RepeatedStratifiedKFold на обучающей части для сравнения моделей
+cv_repeats = 10
+n_bootstrap = 1000       # бутстреп тестовой части для интервалов PR-AUC и полноты
+
+[train]
+# Базовая конфигурация сети; в исследовании чувствительности меняется один фактор.
+hidden = [32, 32]
+activation = "relu"
+optimizer = "adamw"
+lr = 1e-3
+momentum = 0.9           # только для SGD
+batch_size = 64
+weight_decay = 1e-4
+dropout = 0.0
+max_epochs = 300
+patience = 20            # эпох без улучшения проверочной функции потерь до остановки
+
+[finalists]
+narrow = [16]            # узкая сеть: один скрытый слой
+wide = [128, 128]        # более широкая сеть: два скрытых слоя
+n_inits = 5              # запусков с разными инициализациями на отложенном тесте
+
+[sensitivity]
+depths = [1, 2, 3, 4]
+widths = [8, 16, 32, 64, 128, 256]
+capacity_epochs = 200    # фиксированное число эпох без ранней остановки (поиск переобучения)
+activations = ["identity", "relu", "tanh"]
+lrs = [1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2]
+batch_sizes = [16, 32, 64, 128, 256, 0]       # 0 --- весь обучающий набор (полный градиент)
+weight_decays = [0.0, 1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0]
+optimizers = [["sgd", 1e-2], ["adam", 1e-3], ["adamw", 1e-3]]
+dropouts = [0.0, 0.2, 0.5]
+
+[failures]
+# Примеры неудачного обучения для диагностики по нормам градиента и весов.
+underfit = { optimizer = "sgd", lr = 1e-4, momentum = 0.0, max_epochs = 150 }
+diverge = { optimizer = "sgd", lr = 3.0, momentum = 0.9, max_epochs = 150 }
+overfit = { hidden = [256, 256, 256, 256], weight_decay = 0.0, max_epochs = 200 }
+
+[prior]
+# Физический признак на входе: энергетический класс log10(1 + E), E в Дж, вместо энергии.
+log_energy = true
+
+[synthetic]
+n = 600
+noise = 0.1              # стандартное отклонение шума y = sin x + e
+x_max = 6.283185307179586
+hidden = [64, 64]
+activation = "tanh"
+lr = 3e-3

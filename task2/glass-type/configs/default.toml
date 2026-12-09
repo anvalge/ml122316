@@ -1,0 +1,34 @@
+# Параметры эксперимента. Признаки: показатель преломления RI (безразмерный) и
+# массовые доли оксидов Na, Mg, Al, Si, K, Ca, Ba, Fe, % масс.
+seed = 0                 # начальное число для разбиений, моделей и поиска
+n_runs = 10              # число random_state для оценки разброса леса (seed, seed+1, ...)
+
+[data]
+# UCI Glass Identification (id 42), 214 образцов. Сервер UCI недоступен из среды сборки,
+# поэтому файл берётся из копии glass.data без столбца Id (те же 214 строк и метки).
+# Исходный glass.data с UCI тоже принимается: первый столбец Id тогда удаляется.
+url = "https://raw.githubusercontent.com/jbrownlee/Datasets/master/glass.csv"
+source = "https://archive.ics.uci.edu/dataset/42/glass+identification"
+sha256 = "1b7039aa2d617c1827e790b55d45ac138dce06b5f2a3fb6c25f2f135b59ad2d0"
+raw_file = "data/raw/glass.csv"
+processed_dir = "data/processed"
+
+[split]
+test_size = 0.25         # доля отложенной тестовой выборки (стратифицированно)
+cv_folds = 5             # RepeatedStratifiedKFold на обучающей части
+cv_repeats = 10          # повторы для итогового сравнения моделей
+search_repeats = 3       # повторы внутри GridSearchCV / RandomizedSearchCV
+curve_repeats = 3        # повторы для кривых переобучения и влияния гиперпараметров
+
+[search]
+random_n_iter = 40       # число кандидатов RandomizedSearchCV для бустинга
+forest_trees = 300       # число деревьев леса при подборе остальных параметров
+
+[curves]
+tree_depths = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15]
+tree_min_leaf = [1, 2, 3, 5, 8, 12, 16, 24, 32, 48]
+forest_trees = [1, 2, 5, 10, 20, 50, 100, 200, 500]
+boosting_iter = 300
+boosting_lr = [0.05, 0.3]
+n_bootstrap = 1000       # бутстреп тестовой выборки для разброса AUC по классам
+n_permutation = 30       # повторы перестановочной важности

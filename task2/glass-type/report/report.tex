@@ -1,0 +1,702 @@
+% Отчёт по задаче 2 (вариант 16). Оформление по ГОСТ 7.32-2017.
+% Сборка из корня проекта: uv run python -m glass_type.report
+% Все числа берутся из generated/*.tex, которые строятся из data/processed/metrics.json.
+\documentclass[14pt,a4paper]{extarticle}
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+\defaultfontfeatures{Ligatures=TeX}
+% Шрифт типа Times (Liberation Serif), если установлен; иначе CMU Serif (есть в Overleaf).
+\IfFontExistsTF{Liberation Serif}{%
+  \setmainfont{Liberation Serif}\setsansfont{Liberation Sans}%
+  \setmonofont[Scale=0.85]{Liberation Mono}%
+  \newfontfamily\cyrillicfont[Ligatures=TeX]{Liberation Serif}%
+  \newfontfamily\cyrillicfonttt[Scale=0.85]{Liberation Mono}}{%
+  \setmainfont{CMU Serif}\setsansfont{CMU Sans Serif}%
+  \setmonofont[Scale=0.85]{CMU Typewriter Text}%
+  \newfontfamily\cyrillicfont[Ligatures=TeX]{CMU Serif}%
+  \newfontfamily\cyrillicfonttt[Scale=0.85]{CMU Typewriter Text}}
+
+\usepackage{amsmath}
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\setlength{\parindent}{1.25cm}
+\usepackage{graphicx}
+\graphicspath{{../data/processed/}}
+\usepackage{float}
+\usepackage{array,longtable,tabularx}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage[labelsep=endash,font=normalsize]{caption}
+\captionsetup[figure]{name=Рисунок,justification=centering}
+\captionsetup[table]{name=Таблица,justification=raggedright,singlelinecheck=false}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{enumitem}
+\setlist{nosep,labelsep=0.5em}
+\setlist[1]{labelindent=1.25cm,leftmargin=0pt,itemindent=*}
+\setlist[2]{leftmargin=1.25cm,labelindent=0pt,itemindent=0pt}
+\usepackage{lastpage}
+\usepackage{totcount}
+\regtotcounter{figure}
+\regtotcounter{table}
+\newtotcounter{srccount}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+\input{generated/values.tex}
+% таблицы подставляются примитивом \@@input, чтобы \hline внутри файла работал
+\makeatletter\newcommand{\inputtab}[1]{\@@input #1 }\makeatother
+
+% Номер страницы внизу по центру; титульный лист включён в нумерацию без номера.
+\pagestyle{plain}
+
+% Разделы: с абзацного отступа, полужирные; структурные элементы — по центру прописными.
+\titleformat{\section}{\normalsize\bfseries}{\hspace*{1.25cm}\thesection}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\hspace*{1.25cm}\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt}{12pt}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+\newcommand{\structural}[1]{%
+  \clearpage\phantomsection\addcontentsline{toc}{section}{#1}%
+  \begin{center}\textbf{#1}\end{center}}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsecfont}{\normalfont}
+\renewcommand{\cftsecpagefont}{\normalfont}
+\renewcommand{\contentsname}{}
+\setlength{\cftbeforesecskip}{0pt}
+
+
+\setlength{\emergencystretch}{3em}
+\begin{document}
+
+% ---------------------------------------------------------------- Титульный лист
+\begin{titlepage}
+\begin{center}
+\textbf{САНКТ-ПЕТЕРБУРГСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ}\\
+Математико-механический факультет
+\end{center}
+\vspace{4cm}
+\begin{center}
+\textbf{ОТЧЁТ}\\[0.5em]
+по дисциплине «Машинное обучение»\\[1em]
+\textbf{КЛАССИФИКАЦИЯ ТИПА СТЕКЛА}\\[1em]
+Задача 2. Вариант 16. UCI Glass Identification\\
+Идентификация типа стекла по химическому составу
+\end{center}
+\vfill
+\begin{flushright}
+Выполнила: Белая Анастасия, 23.Б12\\
+\end{flushright}
+\vspace{2cm}
+\begin{center}
+Санкт-Петербург\\
+2026
+\end{center}
+\end{titlepage}
+\setcounter{page}{2}
+
+% ---------------------------------------------------------------- Реферат
+\structural{РЕФЕРАТ}
+
+Отчёт \pageref{LastPage}~с., \total{figure}~рис., \total{table}~табл.,
+\total{srccount}~источн., 1~прил.
+
+КЛАССИФИКАЦИЯ, МНОГОКЛАССОВАЯ ЗАДАЧА, SVM, СЛУЧАЙНЫЙ ЛЕС, ГРАДИЕНТНЫЙ БУСТИНГ,
+КРОСС-ВАЛИДАЦИЯ, MACRO-F1, ROC-AUC, СОСТАВ СТЕКЛА
+
+Объект исследования --- образцы стекла из набора UCI Glass Identification (\vNSamples{}
+образцов, шесть типов). Цель работы --- по показателю преломления и химическому составу
+определить тип стекла, сравнить классификаторы от тривиальной базовой модели до градиентного
+бустинга и выбрать окончательную модель по заранее заданной метрике macro-F1.
+
+В работе сравниваются Dummy, логистическая регрессия, kNN, SVM с ядром RBF, дерево решений, случайный лес
+и HistGradientBoosting. Гиперпараметры подобраны только на обучающей части
+(\vNTrain{} образцов) повторной стратифицированной кросс-валидацией, по ней лучшей оказалась
+модель «\vFinal» (macro-F1 = \vFinalCV). На отложенном тесте из \vNTest{} образцов она дала
+macro-F1 = \vFinalTestFOne{} и ROC-AUC one-vs-rest = \vFinalTestAUC. Хуже всего разделяются
+три класса оконного стекла (1, 2, 3), имеющие почти одинаковый состав. Оценка AUC по классам
+на малой выборке неустойчива: 95-процентный интервал для класса \vHardA{} по тесту занимает
+десятые доли единицы.
+
+% ---------------------------------------------------------------- Содержание
+\structural{СОДЕРЖАНИЕ}
+\makeatletter\@starttoc{toc}\makeatother
+
+% ---------------------------------------------------------------- Введение
+\structural{ВВЕДЕНИЕ}
+
+Задача классификации стекла по составу возникла в криминалистике: осколок с места
+происшествия служит уликой, если удаётся определить, к какому изделию он относится~\cite{uci}.
+Требуется по показателю преломления и массовым долям восьми оксидов определить один из шести
+типов стекла, присутствующих в выборке.
+
+Исследовательские вопросы варианта: какие классы по составу разделяются плохо и насколько
+неустойчива оценка AUC на малой многоклассовой выборке. Методы описаны в~\cite{isl,esl}, реализация --- scikit-learn~\cite{sklearn}.
+Отчёт оформлен по ГОСТ 7.32-2017~\cite{gost}.
+
+% ---------------------------------------------------------------- 1
+\clearpage
+\section{Данные и постановка задачи}
+
+\subsection{Источник и признаки}
+
+Набор UCI Glass Identification~\cite{uci} содержит \vNSamples{} образцов. Каждый образец
+описан номером (Id), показателем преломления RI (безразмерный) и массовыми долями оксидов
+натрия, магния, алюминия, кремния, калия, кальция, бария и железа, \% масс. Номер образца не
+несёт физического смысла и удалён, пропусков нет. Целевая величина --- тип стекла. Класс~4
+(окна автомобилей, не флоат) описан в документации, но в выборке отсутствует, поэтому
+задача шестиклассовая. Распределение классов приведено в таблице~\ref{tab:counts} и на
+рисунке~\ref{fig:counts}.
+
+\begin{table}[H]
+\caption{Классы стекла и их число в выборке, обучающей и тестовой частях}
+\label{tab:counts}
+\small
+\begin{tabularx}{\linewidth}{|c|X|c|c|c|c|}
+\hline
+класс & тип стекла & образцов & доля, \% & обучение & тест \\ \hline
+\inputtab{generated/tab_counts.tex}
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{class_distribution.png}
+\caption{Распределение классов (над столбцом --- число образцов и доля)}
+\label{fig:counts}
+\end{figure}
+
+Классы несбалансированы: от \vMinClass{} до \vMaxClass{} образцов, поэтому accuracy не
+годится как основная метрика: модель, всегда называющая самый частый класс, получает
+accuracy = \vDummyAcc{} на кросс-валидации, не распознав ни одного другого класса. Основная
+метрика выбрана до обучения, как требует вариант, --- macro-F1: F1 считается для каждого
+класса и усредняется без весов, поэтому редкие классы (тара, посуда) влияют на неё
+так же, как частые.
+
+\subsection{Предметный график}
+
+На рисунке~\ref{fig:scatter} показаны доли MgO, CaO и BaO по классам. Оконное стекло
+(классы 1--3) содержит 3--4~\% MgO и 8--10~\% CaO и образует одно плотное облако, внутри
+которого классы перекрываются. Стекло фар (класс~7) почти не содержит MgO и выделяется
+барием. Тара и посуда (классы 5 и 6) тоже бедны магнием, но их точек мало.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{composition_scatter.png}
+\caption{Диаграммы Mg--Ca и Mg--Ba, цвет и маркер --- тип стекла}
+\label{fig:scatter}
+\end{figure}
+
+Вывод: по составу хорошо отделяются неоконные классы, а три класса оконного стекла
+перекрываются, поэтому основная часть ошибок будет внутри классов 1--3.
+
+\subsection{Разбиение}
+
+Выборка один раз разделена стратифицированно: \vTestPct~\% (\vNTest{} образца) отложено
+в тест, \vNTrain{} образцов --- обучающая часть. Тест использован один раз, после того как
+модели и гиперпараметры были зафиксированы. Внутри обучающей части используется повторная
+стратифицированная кросс-валидация (RepeatedStratifiedKFold): \vFolds{} фолдов,
+\vRepeats{} повторов, всего \vNSplits{} разбиений. Стандартизация входит в конвейер
+(Pipeline) и заново настраивается на каждом фолде, поэтому сведения о проверочной части в
+обучение не попадают.
+
+% ---------------------------------------------------------------- 2
+\section{Модели и метрики}
+
+\subsection{Модели}
+
+Сравниваются:
+\begin{itemize}
+\item Dummy --- всегда самый частый класс (тривиальная базовая модель);
+\item логистическая регрессия (многоклассовая, кросс-энтропия), kNN и SVM с ядром RBF ---
+базовые классификаторы, признаки у них стандартизуются внутри Pipeline;
+\item дерево решений, случайный лес и градиентный бустинг --- на исходных величинах без
+масштабирования.
+\end{itemize}
+
+В качестве градиентного бустинга выбран HistGradientBoostingClassifier из
+scikit-learn~\cite{sklearn}. Причины: он входит в ту же библиотеку и тот же интерфейс Pipeline,
+что и остальные модели, поэтому не нужна новая зависимость. Многоклассовая задача решается
+напрямую с функцией потерь кросс-энтропии. Метод \texttt{staged\_predict} даёт ошибку после
+каждой итерации, нужную для кривой по числу итераций. Поддерживаются веса классов. Скорость
+LightGBM или XGBoost на \vNSamples{} образцах значения не имеет.
+
+Для деревьев и леса масштабирование не нужно: разбиение по порогу инвариантно к монотонному
+преобразованию признака. Это проверено отдельно (таблица~\ref{tab:scaling}): одни и те же
+модели оценены с StandardScaler и без него на одних и тех же \vFolds{}${}\times{}$\vCurveRepeats{}
+разбиениях. У бустинга результаты совпадают точно (разность \vBoostScaleDiff), у дерева и леса
+средние совпадают в пределах разброса по разбиениям, а наибольшее расхождение на отдельном
+разбиении (\vTreeScaleDiff{} и \vForestScaleDiff) объясняется, по-видимому, вычислительными
+эффектами: деревья scikit-learn переводят признаки в float32, и при равном приросте качества
+могут выбираться разные пороги.
+
+\begin{table}[H]
+\caption{Проверка: качество деревьев с масштабированием и без него (macro-F1, CV)}
+\label{tab:scaling}
+\small
+\begin{tabularx}{\linewidth}{|L{4.2cm}|C|C|C|}
+\hline
+модель & без масштабирования & со StandardScaler & наибольшая разность на разбиении \\ \hline
+\inputtab{generated/tab_scaling.tex}
+\end{tabularx}
+\end{table}
+
+\subsection{Метрики}
+
+Для многоклассовой задачи считаются accuracy, balanced accuracy, macro-F1, weighted-F1 и
+ROC-AUC one-vs-rest с макроусреднением. Пусть $y_i$ --- истинный класс
+образца $i$, $\hat y_i$ --- предсказанный, $n$ --- число образцов, $\mathcal K$ --- множество
+из $K = 6$ классов, $n_k$ --- число образцов класса $k$. Доля правильных ответов
+\begin{equation}
+\mathrm{Accuracy} = \frac{1}{n}\sum_{i=1}^{n} \mathrm{I}[y_i = \hat y_i].
+\end{equation}
+Для каждого класса $k$ по схеме «класс $k$ против остальных» определяются $TP_k$ (образцы
+класса $k$, отнесённые к $k$), $FP_k$ (образцы других классов, отнесённые к $k$) и $FN_k$
+(образцы класса $k$, отнесённые к другим классам), точность и полнота
+\begin{equation}
+\mathrm{Precision}_k = \frac{TP_k}{TP_k + FP_k}, \qquad
+\mathrm{Recall}_k = \frac{TP_k}{TP_k + FN_k}
+\end{equation}
+и F-мера
+\begin{equation}
+F1_k = \frac{2\,\mathrm{Precision}_k\,\mathrm{Recall}_k}{\mathrm{Precision}_k + \mathrm{Recall}_k}
+= \frac{2\,TP_k}{2\,TP_k + FP_k + FN_k}.
+\end{equation}
+Метрики по классам усредняются без весов (макроусреднение) или с весами $n_k/n$:
+\begin{equation}
+\mathrm{BalancedAccuracy} = \frac{1}{K}\sum_{k\in\mathcal K}\mathrm{Recall}_k,
+\end{equation}
+\begin{equation}
+\text{macro-F1} = \frac{1}{K}\sum_{k\in\mathcal K} F1_k, \qquad
+\text{weighted-F1} = \sum_{k\in\mathcal K}\frac{n_k}{n}\,F1_k.
+\end{equation}
+Для ROC-AUC класса $k$ используется непрерывная оценка $s_k(x)$ этого класса. Площадь под
+ROC-кривой равна вероятности того, что случайный образец класса $k$ получит оценку выше, чем
+случайный образец другого класса:
+\begin{equation}
+\mathrm{AUC}_k = \frac{1}{|P_k|\,|N_k|}\sum_{i\in P_k}\sum_{j\in N_k}
+\Bigl(\mathrm{I}[s_k(x_i) > s_k(x_j)] + \tfrac12\,\mathrm{I}[s_k(x_i) = s_k(x_j)]\Bigr),
+\end{equation}
+где $P_k$ и $N_k$ --- образцы класса $k$ и остальных классов. Многоклассовый ROC-AUC
+one-vs-rest --- среднее $\mathrm{AUC}_k$ по классам. Средняя точность $\mathrm{AP}_k$ ---
+площадь под PR-кривой класса $k$, вычисляемая как
+$\sum_m (R_m - R_{m-1}) P_m$ по порогам $m$, где $P_m$ и $R_m$ --- точность и полнота при
+пороге $m$. На кривых переобучения в качестве ошибки используется $1 - \text{macro-F1}$.
+
+ROC-AUC строится по непрерывным оценкам: \texttt{predict\_proba} у логистической регрессии,
+kNN и деревьев, \texttt{decision\_function} у SVM. Метка класса получается как argmax
+оценок. Пороги для отдельных классов не подбирались: на \vNTrain{} образцах такой подбор
+был бы ненадёжен, а редкие классы учтены через гиперпараметр \texttt{class\_weight}.
+
+% ---------------------------------------------------------------- 3
+\section{Подбор гиперпараметров}
+
+Гиперпараметры подбирались только на обучающей части по macro-F1 на повторной
+стратифицированной кросс-валидации (\vFolds{} фолдов ${}\times{}$ \vSearchRepeats{} повтора).
+Для моделей с компактным набором параметров использован GridSearchCV, для бустинга с большим
+пространством --- RandomizedSearchCV (\vNIter{} кандидатов). Число деревьев леса при подборе
+фиксировано (\vForestTrees), его влияние исследовано отдельно (раздел~\ref{sec:forest}).
+Пространства поиска и выбранные значения приведены в таблице~\ref{tab:search}.
+
+\begin{table}[H]
+\caption{Пространства поиска, выбранные гиперпараметры и macro-F1 на кросс-валидации поиска
+(в скобках --- число кандидатов)}
+\label{tab:search}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{|L{2.2cm}|L{2.1cm}|>{\raggedright\arraybackslash}X|L{3.6cm}|c|}
+\hline
+модель & поиск & пространство & выбрано & F1 \\ \hline
+\inputtab{generated/tab_search.tex}
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{search.png}
+\caption{Слева --- карта macro-F1 сеточного поиска SVM по $C$ и $\gamma$ (при выбранном
+\texttt{class\_weight}), в центре и справа --- CV-оценка кандидатов случайного поиска
+бустинга в зависимости от \texttt{learning\_rate} и \texttt{max\_leaf\_nodes}}
+\label{fig:search}
+\end{figure}
+
+Вывод по рисунку~\ref{fig:search}: у SVM качество растёт вдоль диагонали «больше $C$ ---
+меньше $\gamma$», то есть нужна гладкая граница со слабой регуляризацией. У бустинга CV-оценка
+слабо зависит от \texttt{learning\_rate} и \texttt{max\_leaf\_nodes} в широком диапазоне, а
+разброс кандидатов сравним с разбросом по разбиениям.
+
+% ---------------------------------------------------------------- 4
+\section{Переобучение и влияние гиперпараметров}
+
+\subsection{Одно дерево}
+
+Ошибка в этом разделе --- $1 - \text{macro-F1}$. На рисунке~\ref{fig:tree} показаны ошибки
+обучения и проверки одного дерева в зависимости от \texttt{max\_depth} (при
+\texttt{min\_samples\_leaf} = 1) и \texttt{min\_samples\_leaf} (без ограничения глубины).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{tree_overfitting.png}
+\caption{Ошибка обучения и кросс-валидации одного дерева}
+\label{fig:tree}
+\end{figure}
+
+Вывод: с ростом глубины ошибка обучения падает до \vTreeTrainErrDeep, а ошибка проверки
+выходит на плато около \vTreeValErrDeep{} (минимум \vTreeValErrMin{} при глубине
+\vTreeBestDepth). Разрыв между нулевой ошибкой обучения и ошибкой проверки показывает, что
+глубокое дерево запоминает обучающую выборку, то есть переобучается. Рост
+\texttt{min\_samples\_leaf} сближает ошибки, но поднимает обе.
+
+\subsection{Случайный лес}
+\label{sec:forest}
+
+На рисунке~\ref{fig:forest} показана ошибка леса (выбранные гиперпараметры) на 5-фолдовой
+кросс-валидации в зависимости от числа деревьев. Полоса --- стандартное отклонение по
+\vNRuns{} значениям \texttt{random\_state}. Для сравнения показано одно дерево с теми же
+\texttt{random\_state}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{forest_trees.png}
+\caption{Ошибка случайного леса и её разброс по \texttt{random\_state} в зависимости от
+числа деревьев (штрих --- одно дерево)}
+\label{fig:forest}
+\end{figure}
+
+Вывод: ошибка леса падает с \vForestErrOne{} (одно дерево на бутстреп-выборке) до
+\vForestErrLast{} при \vForestTreesLast{} деревьях и выходит на плато после нескольких десятков
+деревьев, а её разброс по \texttt{random\_state} уменьшается с \vForestStdOne{} до
+\vForestStdLast. Одно полное дерево даёт \vTreeErr{} $\pm$ \vTreeErrStd. Лишние деревья не
+приводят к переобучению, они лишь уменьшают дисперсию.
+
+\subsection{Градиентный бустинг}
+
+На рисунке~\ref{fig:boost} показаны ошибки обучения и проверки бустинга после каждой
+итерации (\vBoostIter{} итераций, остальные гиперпараметры --- выбранные) при двух значениях
+\texttt{learning\_rate}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{boosting_iterations.png}
+\caption{Ошибка бустинга по числу итераций при двух значениях \texttt{learning\_rate}}
+\label{fig:boost}
+\end{figure}
+
+Вывод: при \texttt{learning\_rate} = \vLrB{} минимум проверочной ошибки (\vLrBErr) достигается
+за \vLrBBest{} итераций, при \vLrA{} --- за \vLrABest{} (ошибка \vLrAErr). Ошибка обучения
+падает до нуля за первые десятки итераций, а проверочная после минимума почти не меняется,
+так что лишние итерации на этих данных переобучают слабо.
+
+\subsection{Влияние гиперпараметров леса и бустинга}
+
+На рисунке~\ref{fig:hyper} каждый из трёх гиперпараметров меняется при остальных выбранных
+значениях. Точка --- среднее macro-F1 по \vFolds{}${}\times{}$\vCurveRepeats{} разбиениям,
+отрезок --- стандартное отклонение.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{hyperparameters.png}
+\caption{Влияние гиперпараметров случайного леса (сверху) и бустинга (снизу) на macro-F1}
+\label{fig:hyper}
+\end{figure}
+
+Вывод: у леса качество снижается при ограничении глубины и росте
+\texttt{min\_samples\_leaf} (деревья становятся слишком грубыми), а \texttt{max\_features}
+почти не влияет. У бустинга слишком большой шаг \texttt{learning\_rate} = 1 резко ухудшает
+качество, слишком мелкие деревья (\texttt{max\_leaf\_nodes} = 2) и крупные листья
+(\texttt{min\_samples\_leaf} = 40) тоже вредят, остальные значения равноценны в пределах
+разброса.
+
+% ---------------------------------------------------------------- 5
+\section{Сравнение моделей}
+
+Сравнение по основной метрике на \vNSplits{} разбиениях повторной кросс-валидации показано на
+рисунке~\ref{fig:cv}, все метрики --- в таблице~\ref{tab:cv}. Окончательная модель выбрана
+по среднему macro-F1 на кросс-валидации, до обращения к тесту.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{cv_comparison.png}
+\caption{macro-F1 на повторной кросс-валидации: среднее и стандартное отклонение по
+разбиениям (выбранная модель выделена)}
+\label{fig:cv}
+\end{figure}
+
+\begin{table}[H]
+\caption{Метрики на повторной кросс-валидации обучающей части (среднее $\pm$ стандартное
+отклонение по \vNSplits{} разбиениям)}
+\label{tab:cv}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{|L{3.2cm}|C|C|C|C|C|}
+\hline
+модель & accuracy & balanced accuracy & macro-F1 & weighted-F1 & ROC-AUC OvR \\ \hline
+\inputtab{generated/tab_cv.tex}
+\end{tabularx}
+\end{table}
+
+По кросс-валидации лучшая модель --- «\vFinal» (\vFinalCV), следующая --- «\vSecondCV»
+(\vSecondCVF). Разница между ними меньше стандартного отклонения по разбиениям, то есть
+SVM, случайный лес и бустинг на этих данных практически равноценны. Линейный классификатор,
+kNN и одно дерево заметно хуже. Dummy даёт macro-F1 = \vDummyCV.
+
+После выбора все модели с зафиксированными гиперпараметрами обучены на всей обучающей части
+и один раз оценены на тесте (таблица~\ref{tab:test}).
+
+\begin{table}[H]
+\caption{Метрики на отложенном тесте (\vNTest{} образца)}
+\label{tab:test}
+\small
+\begin{tabularx}{\linewidth}{|L{4.2cm}|C|C|C|C|C|}
+\hline
+модель & accuracy & balanced accuracy & macro-F1 & weighted-F1 & ROC-AUC OvR \\ \hline
+\inputtab{generated/tab_test.tex}
+\end{tabularx}
+\end{table}
+
+На тесте лучший macro-F1 у модели «\vBestTest» (\vBestTestF), а выбранная модель получила
+\vFinalTestFOne. Выбор модели по результатам теста не пересматривается: порядок моделей на \vNTest{} образцах
+определяется несколькими объектами редких классов и лежит в пределах разброса
+кросс-валидации. Это прямое следствие малого размера выборки (раздел~\ref{sec:auc}).
+
+% ---------------------------------------------------------------- 6
+\section{Матрицы ошибок, ROC и PR}
+
+Матрицы ошибок всех моделей на тесте приведены на рисунке~\ref{fig:cmall}, нормированная
+матрица и F1 по классам для выбранной модели --- на рисунке~\ref{fig:cmfinal}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{confusion_all.png}
+\caption{Матрицы ошибок всех моделей на тесте (число образцов)}
+\label{fig:cmall}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{confusion_final.png}
+\caption{Выбранная модель: нормированная по строкам матрица ошибок и F1 каждого класса на
+тесте}
+\label{fig:cmfinal}
+\end{figure}
+
+Вывод: основная масса ошибок --- внутри оконных классов 1--3. Dummy относит все образцы к
+классу~2.
+
+Кривые всех шести классов на одном рисунке трудно читать, поэтому на рисунке~\ref{fig:rocall} приведены макроусреднённые
+ROC-кривые one-vs-rest всех моделей, а на рисунке~\ref{fig:rocfinal} для выбранной модели ---
+макрокривая и два самых трудных по тестовому AUC класса (\vHardA{} и \vHardB), а также
+PR-кривые всех классов: классы несбалансированы, и PR-кривая показывает ложные срабатывания
+на редком классе. AUC и средняя точность (AP) каждого класса --- в
+таблице~\ref{tab:classes}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{roc_models.png}
+\caption{Макроусреднённые ROC-кривые one-vs-rest на тесте (AUC в легенде)}
+\label{fig:rocall}
+\end{figure}
+
+Вывод: все модели, кроме Dummy (диагональ), заметно лучше случайного угадывания, а кривые
+SVM, леса и бустинга близки.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{roc_pr_final.png}
+\caption{Выбранная модель на тесте: ROC (макрокривая и трудные классы) и PR-кривые классов}
+\label{fig:rocfinal}
+\end{figure}
+
+Вывод: у трудных классов ROC-кривые ступенчатые, потому что в тесте у них лишь несколько
+положительных объектов. PR-кривые редких классов (3, 5) лежат низко --- среди срабатываний
+на них много образцов других классов.
+
+\begin{table}[H]
+\caption{Выбранная модель по классам: F1 и ROC-AUC на тесте, 95-процентный бутстреп-интервал
+AUC теста (\vNBoot{} выборок), AUC на кросс-валидации, AP на тесте}
+\label{tab:classes}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{|L{3.6cm}|c|c|c|C|C|c|}
+\hline
+класс & тест, шт. & F1 & AUC & интервал AUC & AUC CV & AP \\ \hline
+\inputtab{generated/tab_classes.tex}
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------- 7
+\section{Неустойчивость оценки AUC}
+\label{sec:auc}
+
+Второй исследовательский вопрос варианта --- насколько неустойчив AUC на малой многоклассовой
+выборке. Разброс оценён двумя способами: по \vNSplits{} разбиениям повторной кросс-валидации
+(рисунок~\ref{fig:aucspread}) и бутстрепом тестовой выборки (таблица~\ref{tab:classes}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{auc_spread.png}
+\caption{ROC-AUC one-vs-rest выбранной модели по классам и макро-AUC на разбиениях
+повторной кросс-валидации}
+\label{fig:aucspread}
+\end{figure}
+
+Вывод: макро-AUC выбранной модели на отдельных разбиениях меняется от \vMacroAUCMin{} до
+\vMacroAUCMax, на тесте он равен \vFinalTestAUC{} с бутстреп-интервалом
+[\vFinalAUCLo; \vFinalAUCHi]. AUC отдельных классов неустойчивее: стандартное отклонение по
+разбиениям составляет \vAUCTwoStd{} для класса~2 и \vAUCThreeStd{} для класса~3 против
+\vAUCSixStd{} для посуды. В тесте у классов 3, 5, 6 лишь 2--4 образца, поэтому каждый образец
+сдвигает AUC класса на величину порядка 0,1, и интервал для класса \vHardA{} охватывает
+почти всю область от посредственного до хорошего классификатора. Выводы о качестве по
+отдельному классу на этой выборке можно делать только по повторной кросс-валидации, а не по
+одному тестовому числу.
+
+% ---------------------------------------------------------------- 8
+\section{Интерпретация модели}
+
+Для выбранной модели вычислена перестановочная важность признаков на тесте
+(\vNPerm{} перестановок): насколько падает macro-F1, если значения признака перемешать.
+Для сравнения приведены коэффициенты логистической регрессии на стандартизованных признаках
+(рисунок~\ref{fig:interp}, таблица~\ref{tab:imp}). Встроенная impurity-важность деревьев не
+используется: она завышает вклад признаков с большим числом различных значений.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{interpretation.png}
+\caption{Слева --- перестановочная важность признаков выбранной модели (среднее и
+стандартное отклонение), справа --- коэффициенты логистической регрессии по классам}
+\label{fig:interp}
+\end{figure}
+
+\begin{table}[H]
+\caption{Перестановочная важность признаков выбранной модели (падение macro-F1)}
+\label{tab:imp}
+\small
+\begin{tabularx}{0.6\linewidth}{|C|C|}
+\hline
+признак & важность \\ \hline
+\inputtab{generated/tab_importance.tex}
+\end{tabularx}
+\end{table}
+
+Вывод: важнее всего доли CaO и BaO и показатель преломления, наименее важны K и Fe. Это
+согласуется с рисунком~\ref{fig:scatter}: барий отделяет стекло фар, кальций и магний ---
+оконное стекло от тары и посуды. Показатель преломления сильно связан с долей CaO, поэтому
+коэффициенты линейной модели при этих признаках делят общий вклад и по отдельности
+неустойчивы. Их знаки нельзя читать как независимое влияние оксида.
+
+% ---------------------------------------------------------------- 9
+\section{Разбор ошибок}
+
+Для того, чтобы вывод не зависел от \vNTest{} тестовых образцов, ошибки выбранной модели сложены по
+всем \vNSplits{} проверочным частям повторной кросс-валидации (таблица~\ref{tab:cmcv}, каждый
+обучающий образец учтён \vRepeats{} раз).
+
+\begin{table}[H]
+\caption{Суммарная матрица ошибок выбранной модели на повторной кросс-валидации (строки ---
+истинный класс, столбцы --- предсказанный)}
+\label{tab:cmcv}
+\small
+\begin{tabularx}{\linewidth}{|c|C|C|C|C|C|C|}
+\hline
+класс & 1 & 2 & 3 & 5 & 6 & 7 \\ \hline
+\inputtab{generated/tab_confusion_cv.tex}
+\end{tabularx}
+\end{table}
+
+Смешиваются прежде всего классы оконного стекла: из \vCVTwoTotal{} проверочных предсказаний
+для образцов класса~2 (окна зданий, не флоат) \vCVTwoAsOne{} относят их к классу~1 и
+\vCVTwoAsThree{} к классу~3. Из \vCVOneTotal{} предсказаний для образцов класса~1
+\vCVOneAsTwo{} относят их к классу~2 и \vCVOneAsThree{} к классу~3, а из \vCVThreeTotal{} для образцов
+класса~3 \vCVThreeAsOne{} относят их к классу~1 и \vCVThreeAsTwo{} к классу~2. 
+Физически это ожидаемо: все три класса --- натрий-кальциевое силикатное
+листовое стекло близкого состава. Флоат и не флоат различаются способом формования листа
+(на расплаве олова или вытягиванием), а не рецептурой шихты. Окна зданий и автомобилей из
+флоат-стекла тоже почти не различаются по составу, поэтому химический состав несёт о них мало
+информации, и ошибки здесь --- свойство данных, а не модели. Неоконные классы (тара, посуда,
+фары) отделяются по низкому содержанию MgO, по BaO (фары) и Al$_2$O$_3$ (тара), но их
+образцов мало, и ошибки на них в основном связаны с отнесением к классу~2, самому
+разнородному по составу.
+
+% ---------------------------------------------------------------- Заключение
+\structural{ЗАКЛЮЧЕНИЕ}
+
+Построены классификаторы типа стекла по составу и проведено их сравнение: Dummy, логистическая регрессия,
+kNN, SVM, дерево решений, случайный лес и HistGradientBoosting. Гиперпараметры подобраны на
+обучающей части, окончательная модель выбрана по macro-F1 на повторной кросс-валидации:
+«\vFinal» (\vFinalCV, на тесте \vFinalTestFOne, ROC-AUC OvR \vFinalTestAUC).
+
+Основные выводы:
+\begin{enumerate}
+\item SVM, случайный лес и бустинг на этих данных равноценны в пределах разброса по
+разбиениям и заметно лучше линейной модели, kNN и одного дерева;
+\item одно дерево переобучается, лес снижает ошибку и её разброс по \texttt{random\_state}, а
+бустинг быстро запоминает обучающую часть, но проверочная ошибка после минимума почти не
+растёт;
+\item плохо разделяются три класса оконного стекла (1, 2, 3), которые почти не отличаются
+по составу и различаются технологией изготовления, неоконные классы отделяются по MgO, BaO и
+Al$_2$O$_3$;
+\item оценка AUC на малой многоклассовой выборке неустойчива: AUC редкого класса по тесту
+определяется 2--4 образцами, поэтому выводы о классах нужно делать по повторной
+кросс-валидации.
+\end{enumerate}
+
+% ---------------------------------------------------------------- Источники
+\structural{СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ}
+\makeatletter
+\renewcommand\@biblabel[1]{#1.}
+\renewenvironment{thebibliography}[1]
+  {\list{\@biblabel{\@arabic\c@enumiv}}%
+   {\settowidth\labelwidth{\@biblabel{#1}}\leftmargin=0pt\itemindent=1.25cm
+    \labelsep=0.5em\itemsep=0pt\parsep=0pt\usecounter{enumiv}%
+    \renewcommand\theenumiv{\@arabic\c@enumiv}}}
+  {\endlist}
+\makeatother
+\let\oldbibitem\bibitem
+\renewcommand{\bibitem}{\stepcounter{srccount}\oldbibitem}
+\begin{thebibliography}{9}
+\bibitem{uci} German B. Glass Identification // UCI Machine Learning Repository, 1987
+[Электронный ресурс]. --- URL: \url{https://archive.ics.uci.edu/dataset/42/glass+identification}
+(дата обращения: 07.12.2026).
+\bibitem{isl} James G., Witten D., Hastie T., Tibshirani R., Taylor J. An Introduction to
+Statistical Learning with Applications in Python. --- Springer, 2023.
+\bibitem{esl} Hastie T., Tibshirani R., Friedman J. The Elements of Statistical Learning. ---
+2nd ed. --- Springer, 2009.
+\bibitem{sklearn} Pedregosa F. et al. Scikit-learn: Machine Learning in Python // Journal of
+Machine Learning Research. --- 2011. --- Vol. 12. --- P. 2825--2830.
+\bibitem{gost} ГОСТ 7.32-2017. Отчёт о научно-исследовательской работе. Структура и правила
+оформления. --- М.: Стандартинформ, 2017.
+\end{thebibliography}
+
+% ---------------------------------------------------------------- Приложение
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{ПРИЛОЖЕНИЕ А. Воспроизводимость}
+\begin{center}
+\textbf{ПРИЛОЖЕНИЕ А}\\
+(обязательное)\\
+\textbf{Воспроизводимость}
+\end{center}
+
+Команды из корня проекта:
+{\small
+\begin{verbatim}
+uv sync
+uv run ruff format --check .
+uv run ruff check .
+uv run pytest -q
+uv run python -m glass_type.train --config configs/default.toml
+\end{verbatim}
+}
+Последняя команда выполняет всё: чтение и проверку данных, предобработку, разбиение, подбор,
+обучение, метрики, матрицы ошибок, ROC и PR, таблицы и сборку этого отчёта
+(\texttt{report/report.pdf}). На 4 ядрах она занимает около \vSeconds~с без сборки PDF. Пересобрать только PDF из сохранённых результатов можно командой \texttt{uv run python -m glass\_type.report}.
+
+Версия кода (commit), контрольные суммы данных (sha256), разбиение, конфигурация, seed,
+версии библиотек и все результаты сохраняются в \nolinkurl{data/processed/metrics.json},
+числа и таблицы отчёта берутся только из него. Расчёт выполнен на Python \vPython{}, scikit-learn \vLibScikitlearn{},
+seed \vSeed.
+
+\end{document}

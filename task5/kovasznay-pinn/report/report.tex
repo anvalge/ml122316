@@ -1,0 +1,640 @@
+% Отчёт по задаче 5 (вариант 8). Оформление по ГОСТ 7.32-2017.
+% Сборка из корня проекта: uv run python run.py (весь расчёт) или
+% uv run python -m kovasznay_pinn.report (только PDF из сохранённых результатов).
+% Все числа берутся из generated/*.tex, которые строятся из data/processed/metrics.json;
+% рисунки лежат в figures/. Папка report/ компилируется отдельно (XeLaTeX, в т.ч. в Overleaf).
+\documentclass[14pt,a4paper]{extarticle}
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+\defaultfontfeatures{Ligatures=TeX}
+% Шрифт типа Times (Liberation Serif), если установлен; иначе CMU Serif (есть в Overleaf).
+\IfFontExistsTF{Liberation Serif}{%
+  \setmainfont{Liberation Serif}\setsansfont{Liberation Sans}%
+  \setmonofont[Scale=0.85]{Liberation Mono}%
+  \newfontfamily\cyrillicfont[Ligatures=TeX]{Liberation Serif}%
+  \newfontfamily\cyrillicfonttt[Scale=0.85]{Liberation Mono}}{%
+  \setmainfont{CMU Serif}\setsansfont{CMU Sans Serif}%
+  \setmonofont[Scale=0.85]{CMU Typewriter Text}%
+  \newfontfamily\cyrillicfont[Ligatures=TeX]{CMU Serif}%
+  \newfontfamily\cyrillicfonttt[Scale=0.85]{CMU Typewriter Text}}
+
+\usepackage{amsmath}
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\setlength{\parindent}{1.25cm}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{float}
+\usepackage{array,longtable,tabularx}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage[labelsep=endash,font=normalsize]{caption}
+\captionsetup[figure]{name=Рисунок,justification=centering}
+\captionsetup[table]{name=Таблица,justification=raggedright,singlelinecheck=false}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{enumitem}
+\setlist{nosep,labelsep=0.5em}
+\setlist[1]{labelindent=1.25cm,leftmargin=0pt,itemindent=*}
+\setlist[2]{leftmargin=1.25cm,labelindent=0pt,itemindent=0pt}
+\usepackage{lastpage}
+\usepackage{totcount}
+\regtotcounter{figure}
+\regtotcounter{table}
+\newtotcounter{srccount}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+\input{generated/values.tex}
+% таблицы подставляются примитивом \@@input, чтобы \hline внутри файла работал
+\makeatletter\newcommand{\inputtab}[1]{\@@input #1 }\makeatother
+
+% Номер страницы внизу по центру; титульный лист включён в нумерацию без номера.
+\pagestyle{plain}
+
+% Разделы: с абзацного отступа, полужирные; структурные элементы — по центру прописными.
+\titleformat{\section}{\normalsize\bfseries}{\hspace*{1.25cm}\thesection}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\hspace*{1.25cm}\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt}{12pt}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+\newcommand{\structural}[1]{%
+  \clearpage\phantomsection\addcontentsline{toc}{section}{#1}%
+  \begin{center}\textbf{#1}\end{center}}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsecfont}{\normalfont}
+\renewcommand{\cftsecpagefont}{\normalfont}
+\renewcommand{\contentsname}{}
+\setlength{\cftbeforesecskip}{0pt}
+
+% рисунок на всю ширину строки, по одному в ряд
+\newcommand{\fig}[3]{%
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{#1}
+\caption{#2}
+\label{#3}
+\end{figure}}
+\newcommand{\divu}{\nabla\cdot\mathbf{u}}
+
+\setlength{\emergencystretch}{3em}
+\begin{document}
+
+% ---------------------------------------------------------------- Титульный лист
+\begin{titlepage}
+\begin{center}
+\textbf{САНКТ-ПЕТЕРБУРГСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ}\\
+Математико-механический факультет
+\end{center}
+\vspace{4cm}
+\begin{center}
+\textbf{ОТЧЁТ}\\[0.5em]
+по дисциплине «Машинное обучение»\\[1em]
+\textbf{ТЕЧЕНИЕ КОВАСНЕЯ: СТАЦИОНАРНАЯ ВЯЗКАЯ ЖИДКОСТЬ}\\[1em]
+Задача 5. Вариант 8
+\end{center}
+\vfill
+\begin{flushright}
+Выполнила: Белая Анастасия, 23.Б12\\
+\end{flushright}
+\vspace{2cm}
+\begin{center}
+Санкт-Петербург\\
+2026
+\end{center}
+\end{titlepage}
+\setcounter{page}{2}
+
+% ---------------------------------------------------------------- Реферат
+\structural{РЕФЕРАТ}
+
+Отчёт \pageref{LastPage}~с., \total{figure}~рис., \total{table}~табл.,
+\total{srccount}~источн., 1~прил.
+
+НЕЙРОННАЯ СЕТЬ С ФИЗИЧЕСКОЙ НЕВЯЗКОЙ, PINN, УРАВНЕНИЯ НАВЬЕ---СТОКСА, ТЕЧЕНИЕ КОВАСНЕЯ,
+НЕСЖИМАЕМОСТЬ, PYTORCH, АВТОМАТИЧЕСКОЕ ДИФФЕРЕНЦИРОВАНИЕ
+
+Объект исследования --- стационарное течение вязкой несжимаемой жидкости за решёткой, для
+которого известно точное решение Коваснея (Re = \vRe). Цель работы --- обучить с нуля в PyTorch
+нейронную сеть с физической невязкой (PINN), восстанавливающую поля скорости и давления только по
+уравнениям Навье---Стокса и значениям скорости на границе квадрата, и выяснить, можно ли получить
+хорошие компоненты скорости $u, v$ при нарушении условия несжимаемости $\divu = 0$.
+
+Обучена полносвязная сеть \vHidden{} (\vNParams{} параметров) с тремя выходами $u, v, p$ на
+\vNColloc{} точках (\vNInterior{} коллокаций и \vNBoundary{} граничных точек), не более
+\vMaxSteps{} шагов Adam на CPU. Контрольные расчёты --- точное аналитическое решение и та же сеть,
+обученная только по граничным точкам без PDE-невязки. Эксперимент с отключением компонента ---
+обучение без штрафа несжимаемости и с весами штрафа 0,1 и 10. Качество измерено один раз на
+отложенной сетке \vTestGrid${}\times{}$\vTestGrid.
+
+Основная модель даёт относительную ошибку $L_2$ \vUMain{} по $u$, \vVMain{} по $v$ и \vPMain{}
+по давлению (после вычитания среднего) при RMS дивергенции \vDivMain. Без штрафа несжимаемости
+невязка импульса и ошибка граничного условия остаются того же порядка, но ошибка по $v$ растёт до
+\vVNoDiv, а RMS дивергенции --- до \vDivNoDiv: малые невязки уравнений импульса не гарантируют
+правильного поля, если не выполнено $\divu = 0$. Сеть без физической невязки точно повторяет
+граничные значения, но внутри области ошибается на величину порядка самого поля.
+
+% ---------------------------------------------------------------- Содержание
+\structural{СОДЕРЖАНИЕ}
+\makeatletter\@starttoc{toc}\makeatother
+
+% ---------------------------------------------------------------- Введение
+\structural{ВВЕДЕНИЕ}
+
+Нейронные сети с физической невязкой (physics-informed neural networks, PINN) приближают решение
+дифференциального уравнения сетью $\mathbf{N}_\theta(x, y)$, а уравнение входит в функцию потерь
+как штраф за его нарушение в выбранных точках области~\cite{raissi}. Производные решения по
+координатам вычисляются автоматическим дифференцированием, поэтому сетка и разностная схема не
+нужны.
+
+Течение Коваснея~\cite{kovasznay} --- одно из немногих точных решений стационарных уравнений
+Навье---Стокса с нелинейным конвективным членом. Оно используется как тест для численных методов и
+для PINN~\cite{deepxde,nsfnets}: эталон известен в каждой точке, поэтому ошибку сети можно измерить
+точно.
+
+Исследовательский вопрос: можно ли получить хорошие компоненты скорости $u, v$, если условие
+несжимаемости $\divu = 0$ нарушается? Для ответа одна и та же сеть обучается с разными весами
+штрафа несжимаемости, включая нулевой, и сравнивается с контрольной сетью без физической невязки.
+Сеть написана и обучена с нуля на PyTorch~\cite{pytorch}, оптимизатор Adam~\cite{adam}.
+Отчёт оформлен по ГОСТ 7.32-2017~\cite{gost}.
+
+% ---------------------------------------------------------------- 1
+\clearpage
+\section{Постановка задачи и данные}
+
+\subsection{Уравнения и граничные условия}
+
+Рассматривается квадрат $\Omega = [\vXmin;\ \vXmax] \times [\vYmin;\ \vYmax]$. Неизвестные ---
+компоненты скорости $u(x, y)$, $v(x, y)$ и давление $p(x, y)$ (все величины безразмерные). Они
+удовлетворяют стационарным уравнениям Навье---Стокса для несжимаемой жидкости с кинематической
+вязкостью $\nu = 1/\mathrm{Re} = \vNu$:
+\begin{equation}
+r_x \equiv u u_x + v u_y + p_x - \nu (u_{xx} + u_{yy}) = 0,
+\label{eq:mx}
+\end{equation}
+\begin{equation}
+r_y \equiv u v_x + v v_y + p_y - \nu (v_{xx} + v_{yy}) = 0,
+\label{eq:my}
+\end{equation}
+\begin{equation}
+r_c \equiv u_x + v_y = 0,
+\label{eq:div}
+\end{equation}
+где нижние индексы обозначают частные производные. Уравнения~\eqref{eq:mx}, \eqref{eq:my} ---
+законы сохранения импульса, \eqref{eq:div} --- условие несжимаемости (неразрывности).
+
+Точное решение Коваснея~\cite{kovasznay,deepxde}:
+\begin{equation}
+u = 1 - e^{\lambda x}\cos 2\pi y, \qquad
+v = \frac{\lambda}{2\pi}\, e^{\lambda x}\sin 2\pi y, \qquad
+p = \frac{1}{2}\left(1 - e^{2\lambda x}\right),
+\label{eq:exact}
+\end{equation}
+\begin{equation}
+\lambda = \frac{\mathrm{Re}}{2} - \sqrt{\frac{\mathrm{Re}^2}{4} + 4\pi^2},
+\label{eq:lambda}
+\end{equation}
+при Re = \vRe{} получаем $\lambda = \vLambda$. Это однородный поток вдоль оси $x$ с наложенным
+периодическим по $y$ возмущением, затухающим вниз по потоку как $e^{\lambda x}$. На левой
+стороне квадрата амплитуда возмущения в $e^{-\lambda (x_{\max} - x_{\min})} \approx \vAmpRatio$ раз больше, чем на
+правой.
+
+Граничное условие: на всей границе $\partial\Omega$ задаются $u$ и $v$ из~\eqref{eq:exact}.
+Давление на границе не задаётся, поэтому оно определено с точностью до постоянной и сравнивается
+с точным после вычитания среднего по тестовой сетке. Целевые величины --- поля $u, v, p$
+в~$\Omega$.
+
+\subsection{Изученная публикация}
+
+Raissi M., Perdikaris P., Karniadakis G.~E. Physics-informed neural networks: A deep learning
+framework for solving forward and inverse problems involving nonlinear partial differential
+equations // Journal of Computational Physics. --- 2019. --- Vol.~378. --- P.~686--707. ---
+DOI:~\url{https://doi.org/10.1016/j.jcp.2018.10.045}~\cite{raissi}.
+
+В статье решение уравнения $u_t + \mathcal{N}[u] = 0$ приближается полносвязной сетью с функцией
+активации $\tanh$, а невязка $f = u_t + \mathcal{N}[u]$ вычисляется автоматическим
+дифференцированием той же сети. Функция потерь --- сумма среднеквадратичной ошибки на точках с
+известными значениями (начальные и граничные условия или измерения) и среднего квадрата
+невязки $f$ в коллокационных точках. Рассмотрены прямые задачи (решение по уравнению и
+начально-граничным данным) и обратные (восстановление коэффициентов уравнения по наблюдениям).
+Уравнения Навье---Стокса в статье решаются в обратной постановке для обтекания цилиндра:
+скорость выражается через функцию тока, поэтому условие несжимаемости выполняется тождественно.
+Данные в статье получены численным моделированием, обучение ведётся оптимизатором L-BFGS.
+
+Течение Коваснея в статье не рассматривается. Постановка, параметры (Re = 20, $x$ от $-0{,}5$ до
+1) и формулы~\eqref{eq:exact}, \eqref{eq:lambda} взяты из примера библиотеки
+DeepXDE~\cite{deepxde}. В примере используются сеть из 4 слоёв по 50 нейронов, 2601 точка в
+области, 400 на границе, 30\,000 шагов Adam и затем L-BFGS, область --- прямоугольник
+$[-0{,}5; 1] \times [-0{,}5; 1{,}5]$, давление задаётся на выходной границе.
+
+Что в этой работе намеренно упрощено по сравнению с публикацией и примером. Область взята квадратной,
+$[-0{,}5; 1]^2$, сеть \vHidden{} вместо 4×50, точек обучения \vNColloc, шагов Adam не более
+\vMaxSteps{} и без L-BFGS. Обучение идёт на одном потоке CPU, давление на границе не задаётся,
+а несжимаемость входит как штраф, а не через функцию тока, поэтому числа из статьи и примера
+не воспроизводятся и с ними не сравниваются.
+
+\subsection{Происхождение данных и разбиение}
+
+Измерений нет. Все точки и эталонные значения генерируются по формулам~\eqref{eq:exact},
+\eqref{eq:lambda} модулем \nolinkurl{src/kovasznay_pinn/data.py}, а параметры генератора (Re,
+границы области, числа точек, seed \vSeed) записаны в \nolinkurl{configs/default.toml}. Сгенерированный
+файл \nolinkurl{data/raw/kovasznay_points.csv} проверяется по контрольной сумме sha256 (приложение~А).
+
+Наборы точек приведены в таблице~\ref{tab:sizes} и на рисунке~\ref{fig:points}. Коллокационные и
+граничные точки выбраны равномерно случайно, тест --- равномерная сетка \vTestGrid${}\times{}$\vTestGrid,
+включая границу. Ни один узел тестовой сетки не совпадает с точкой обучения: наименьшее расстояние
+между ними \vDminTestTrain. Обучение использует значения точного решения только в граничных
+точках, а значения внутри области применяются лишь для оценки на тесте. Валидационные точки служат
+только для ранней остановки, на них вычисляется та же функция потерь, что и при обучении.
+
+\begin{table}[H]
+\caption{Наборы точек}
+\label{tab:sizes}
+\begin{tabularx}{\linewidth}{|X|c|X|}
+\hline
+Набор & Точек & Что используется \\ \hline
+\inputtab{generated/tab_sizes.tex}
+\end{tabularx}
+\end{table}
+
+\fig{points.png}{Точки обучения, валидации и тестовая сетка}{fig:points}
+
+% ---------------------------------------------------------------- 2
+\section{Модель}
+
+\subsection{Архитектура}
+
+Сеть $\mathbf{N}_\theta : (x, y) \mapsto (u, v, p)$ --- полносвязная, \vDepth{} скрытых слоя по
+\vWidth{} нейронов с активацией $\tanh$ и линейный выходной слой с тремя выходами. Вход
+линейно приводится к квадрату $[-1; 1]^2$:
+\begin{equation}
+\begin{gathered}
+z_{0,1} = 2\,\frac{x - x_{\min}}{x_{\max} - x_{\min}} - 1, \qquad
+z_{0,2} = 2\,\frac{y - y_{\min}}{y_{\max} - y_{\min}} - 1,\\
+\mathbf{z}_k = \tanh(W_k \mathbf{z}_{k-1} + \mathbf{b}_k),\quad k = 1, 2, 3, \qquad
+(u, v, p) = W_4 \mathbf{z}_3 + \mathbf{b}_4.
+\end{gathered}
+\label{eq:net}
+\end{equation}
+Веса инициализируются по Глороту~\cite{glorot}, смещения нулевые. Число обучаемых параметров
+\vNParams{} (\vParamKB{}~КБ в формате float64). Схема модели показана на
+рисунке~\ref{fig:arch}.
+
+Принцип PINN состоит в том, что производные $u_x, u_{xx}, \ldots, p_y$, входящие
+в~\eqref{eq:mx}--\eqref{eq:div}, вычисляются от выхода сети по её входам с помощью
+\texttt{torch.autograd}, а невязки уравнений входят в функцию потерь. Для $M$ коллокационных
+точек $(x_j, y_j)$ и $B$ граничных точек $(x_k, y_k)$ со значениями $u^*_k, v^*_k$
+\begin{equation}
+L_{mom} = \frac{1}{M}\sum_{j=1}^{M} \left(r_{x,j}^2 + r_{y,j}^2\right), \qquad
+L_{div} = \frac{1}{M}\sum_{j=1}^{M} r_{c,j}^2,
+\label{eq:lmom}
+\end{equation}
+\begin{equation}
+L_{bc} = \frac{1}{B}\sum_{k=1}^{B} \left[(u_k - u^*_k)^2 + (v_k - v^*_k)^2\right],
+\label{eq:lbc}
+\end{equation}
+\begin{equation}
+L = w_{mom} L_{mom} + w_{div} L_{div} + w_{bc} L_{bc}.
+\label{eq:loss}
+\end{equation}
+В основной модели $w_{mom} = w_{div} = w_{bc} = 1$. В эксперименте с отключением компонента
+меняется только $w_{div}$: 0 (штраф несжимаемости убран), 0,1 и 10.
+
+\fig{architecture.png}{Схема модели PINN}{fig:arch}
+
+\subsection{Контрольные расчёты}
+
+Контрольных расчётов два.
+\begin{enumerate}
+\item Точное аналитическое решение~\eqref{eq:exact}. Оно же проверяет код невязки: подстановка
+точного решения в~\eqref{eq:mx}--\eqref{eq:div} через \texttt{torch.autograd} на тестовой сетке
+даёт RMS невязки импульса \vExactMom{} и RMS дивергенции \vExactDiv, то есть ноль с точностью
+округления.
+\item Аппроксимация без PDE-невязки по граничным точкам: та же сеть с тем же бюджетом обучается
+только на $L_{bc}$ ($w_{mom} = w_{div} = 0$). Она показывает, что можно получить из одних
+граничных данных без физики.
+\end{enumerate}
+
+% ---------------------------------------------------------------- 3
+\section{Обучение}
+
+Оптимизатор Adam~\cite{adam}, на каждом шаге используются все точки обучения. Шаг меняется по
+косинусному расписанию~\cite{sgdr} от $\eta_{\max} = \vLr$ до $\eta_{\min} = \vLrMin$ за
+$T = \vMaxSteps$ шагов:
+\begin{equation}
+\eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi t}{T}\right).
+\label{eq:cos}
+\end{equation}
+
+Ранняя остановка~\cite{goodfellow}: каждые \vEvalEvery{} шагов функция потерь~\eqref{eq:loss}
+вычисляется на валидационных точках, сохраняются веса с наименьшим её значением. Если за
+\vPatience{} проверок (\vPatienceSteps{} шагов) улучшения нет, обучение прекращается. Кроме
+того, обучение прекращается при превышении \vMaxCPUh~ч процессорного времени, а предел числа шагов
+равен \vMaxSteps. Вычисления ведутся в float64 на одном потоке CPU (\texttt{torch.set\_num\_threads(\vThreads)}).
+
+Каждый вариант модели обучен с \vNRuns{} случайными инициализациями (seed \vSeed--\vSeedLast) на одних и
+тех же точках, всего \vNNets{} сетей. В таблицах приведены среднее и стандартное отклонение по
+инициализациям.
+
+\subsection{Пробная тренировка на 10~\% данных}
+
+Перед основным расчётом основная модель обучена на \vPilotPct~\% точек (\vPilotNI{} коллокаций,
+\vPilotNB{} граничных) за \vPilotSteps{} шагов. Валидационная функция потерь уменьшилась с
+\vPilotValFirst{} до \vPilotValBest{} за \vPilotCPU~с CPU (рисунок~\ref{fig:pilot}). Это
+подтвердило, что вычисление невязок, обучение и валидация работают, и позволило оценить время
+полного расчёта.
+
+\fig{pilot.png}{Пробная тренировка на 10~\% точек}{fig:pilot}
+
+\subsection{Кривые обучения}
+
+Кривые обучения и валидации для основной модели, модели без штрафа несжимаемости и контрольной
+сети приведены на рисунке~\ref{fig:learning}. Во всех \vNNets{} обучениях валидационная функция
+потерь убывала до последнего шага, поэтому лучшая валидация достигнута на шаге \vStepMain, а
+ранняя остановка не сработала: расчёт ограничен пределом \vMaxSteps{} шагов (таблица~\ref{tab:cost}).
+Кривые обучения и валидации идут близко, переобучения на точках коллокации нет. Функция потерь
+модели без штрафа несжимаемости уменьшается так же, как у основной модели, хотя её поле, как
+показано ниже, заметно хуже.
+
+\fig{learning_curves.png}{Функция потерь на обучении и валидации по шагам (вертикальная линия ---
+шаг с лучшей валидацией, seed \vSeed)}{fig:learning}
+
+\begin{table}[H]
+\caption{Число параметров, шаг остановки и процессорное время одного обучения}
+\label{tab:cost}
+\footnotesize
+\begin{tabularx}{\linewidth}{|X|c|c|c|c|}
+\hline
+Модель & Параметров & Шаг лучшей валидации (мин--макс) & Причина остановки & CPU, с \\ \hline
+\inputtab{generated/tab_cost.tex}
+\end{tabularx}
+\end{table}
+
+Пиковая резидентная память процесса составила \vPeakRSS~МБ. Почти вся она занята самой
+библиотекой PyTorch, веса сети занимают \vParamKB~КБ. Полный расчёт (\vNNets{} сетей, пробная
+тренировка, оценка и графики) занимает около \vMinutes~мин на одном ядре, что далеко от предела
+2~ч CPU.
+
+% ---------------------------------------------------------------- 4
+\section{Метрики}
+
+Все метрики вычисляются один раз, после обучения всех моделей, на тестовой сетке из
+$n = \vNTest$ узлов. Статистическая ошибка --- относительная ошибка в норме $L_2$:
+\begin{equation}
+\varepsilon_u = \frac{\lVert \hat u - u^* \rVert_2}{\lVert u^* \rVert_2}
+= \sqrt{\frac{\sum_{i=1}^{n} (\hat u_i - u^*_i)^2}{\sum_{i=1}^{n} (u^*_i)^2}},
+\label{eq:rel}
+\end{equation}
+аналогично $\varepsilon_v$. Для давления сравниваются отклонения от среднего по сетке:
+\begin{equation}
+\varepsilon_p = \frac{\lVert (\hat p - \bar{\hat p}) - (p^* - \bar p^*) \rVert_2}
+{\lVert p^* - \bar p^* \rVert_2}.
+\label{eq:relp}
+\end{equation}
+Физическая корректность оценивается отдельно, среднеквадратичными значениями невязок
+\begin{equation}
+\mathrm{RMS}(\divu) = \sqrt{\frac{1}{n}\sum_{i=1}^{n} r_{c,i}^2}, \qquad
+\mathrm{RMS}(\mathbf{r}_{mom}) = \sqrt{\frac{1}{n}\sum_{i=1}^{n} \left(r_{x,i}^2 + r_{y,i}^2\right)},
+\label{eq:rmsres}
+\end{equation}
+и ошибкой граничного условия по $n_b$ узлам сетки на границе:
+\begin{equation}
+\mathrm{RMS}_{bc} = \sqrt{\frac{1}{n_b}\sum_{i \in \partial\Omega}
+\left[(\hat u_i - u^*_i)^2 + (\hat v_i - v^*_i)^2\right]}.
+\label{eq:rmsbc}
+\end{equation}
+Здесь $\hat u, \hat v, \hat p$ --- выход сети, $u^*, v^*, p^*$ --- точное
+решение~\eqref{eq:exact}, невязки $r_x, r_y, r_c$ --- из~\eqref{eq:mx}--\eqref{eq:div},
+посчитанные по сети. У точного решения все невязки равны нулю.
+
+% ---------------------------------------------------------------- 5
+\section{Результаты и сравнение с контрольным методом}
+
+Итоговые метрики приведены в таблице~\ref{tab:results}.
+
+\begin{table}[H]
+\caption{Метрики на тестовой сетке \vTestGrid${}\times{}$\vTestGrid{} (среднее $\pm$ стандартное
+отклонение по \vNRuns{} инициализациям)}
+\label{tab:results}
+\scriptsize
+\begin{tabularx}{\linewidth}{|X|c|c|c|c|c|c|}
+\hline
+Модель & $\varepsilon_u$ & $\varepsilon_v$ & $\varepsilon_p$ & RMS($\divu$) & RMS($\mathbf{r}_{mom}$) &
+RMS$_{bc}$ \\ \hline
+\inputtab{generated/tab_results.tex}
+\end{tabularx}
+\end{table}
+
+Основная модель ($w_{div} = 1$) восстанавливает поле с ошибкой $\varepsilon_u = \vUMainPm$,
+$\varepsilon_v = \vVMainPm$, $\varepsilon_p = \vPMainPm$. Ошибка по $v$ и $p$ больше, чем по
+$u$, потому что $u$ содержит постоянную составляющую 1, а $v$ и отклонение давления от среднего
+целиком определяются затухающим возмущением. Контрольная сеть, обученная только по граничным
+точкам, повторяет граничные значения лучше PINN (RMS$_{bc}$ = \vBcCtrl{} против \vBcMain), но
+внутри области её ошибка порядка самого поля: $\varepsilon_u = \vUCtrl$, $\varepsilon_v = \vVCtrl$,
+а невязки уравнений больше на два порядка. Граничные данные без уравнений не определяют поле внутри
+области, и именно физическая невязка переносит информацию с границы внутрь.
+
+Векторное поле скорости и карты давления для точного решения и основной PINN показаны на
+рисунке~\ref{fig:fields} (первый обязательный график варианта), профили вдоль линий $x = 0$ и
+$y = 0$ для всех трёх моделей --- на рисунке~\ref{fig:profiles}. PINN верно передаёт
+структуру течения: зоны ускорения у $y = \pm 0{,}5$, застойную зону около $y = 0$ и рост давления
+вниз по потоку. Изолинии давления PINN слегка изогнуты, тогда как точное давление зависит только
+от $x$.
+
+\fig{fields.png}{Векторное поле скорости, модуль скорости и давление (за вычетом среднего):
+аналитическое решение и PINN с $w_{div} = 1$ (seed \vSeed)}{fig:fields}
+
+\fig{profiles.png}{Профили $u$ и $v$ вдоль линии $x = 0$ и давления вдоль $y = 0$: точное
+решение, PINN с $w_{div} = 1$ и $w_{div} = 0$, контрольная сеть (seed \vSeed)}{fig:profiles}
+
+% ---------------------------------------------------------------- 6
+\section{Отключение штрафа несжимаемости}
+\label{sec:ablation}
+
+Второй обязательный график варианта --- распределение дивергенции $\divu$ и её норма при двух
+весах штрафа, $w_{div} = \vCompareA$ и $w_{div} = \vCompareB$ (рисунок~\ref{fig:div}). Без штрафа
+дивергенция распределена широко, с крупными областями обоих знаков (RMS = \vDivNoDivPm), со штрафом
+она сосредоточена около нуля (RMS = \vDivMainPm), то есть примерно в \vDivRatio{} раз меньше.
+
+\fig{divergence.png}{Дивергенция скорости $\divu$ при $w_{div} = \vCompareA$ и $w_{div} = \vCompareB$:
+карты (seed \vSeed), распределение на тестовой сетке и RMS по \vNRuns{} инициализациям}{fig:div}
+
+Изменение физической и статистической ошибок при изменении веса штрафа показано на
+рисунке~\ref{fig:ablation}. При отключении штрафа ($w_{div} = 0$) невязка импульса
+(\vMomNoDiv{} против \vMomMain) и ошибка граничного условия (\vBcNoDiv{} против \vBcMain) остаются
+того же порядка, что у основной модели, а ошибки поля растут: $\varepsilon_u$ с \vUMain{} до
+\vUNoDiv, $\varepsilon_v$ с \vVMain{} до \vVNoDiv, $\varepsilon_p$ с \vPMain{} до \vPNoDiv.
+Увеличение веса до $w_{div} = 10$ ещё немного уменьшает дивергенцию (\vDivWBig), но ухудшает
+невязку импульса (\vMomWBig) и граничное условие (\vBcWBig): при том же числе шагов оптимизатор
+тратит их на одно слагаемое, и ошибки поля снова растут ($\varepsilon_u = \vUWBig$). Наилучшее
+поле получено при равных весах.
+
+\fig{ablation.png}{Статистическая и физическая ошибки при разных весах штрафа несжимаемости и у
+контрольной сети (среднее и стандартное отклонение по \vNRuns{} инициализациям)}{fig:ablation}
+
+Ответ на исследовательский вопрос варианта: хорошие $u, v$ при нарушенном $\divu = 0$ получить
+нельзя. Без уравнения неразрывности три неизвестные функции $u, v, p$ связаны только двумя
+уравнениями импульса, и задача недоопределена: существует много полей, у которых невязка
+импульса и граничная ошибка так же малы, как у точного решения. Сеть находит одно из них.
+Сильнее всего страдает $v$ (ошибка \vVNoDiv): поперечная скорость связана с продольной именно
+условием $v_y = -u_x$. Малая невязка уравнений импульса и близость к граничным значениям не
+доказывают правильности решения, поэтому нужно проверять все уравнения системы.
+
+% ---------------------------------------------------------------- 7
+\section{Невязки уравнений и граничного условия}
+
+На рисунке~\ref{fig:res} показаны модуль невязки уравнений импульса~\eqref{eq:mx}, \eqref{eq:my}
+и модуль дивергенции~\eqref{eq:div} основной модели, а также ошибка граничного условия вдоль
+периметра для основной и контрольной сетей. Невязки внутри области малы и сосредоточены у
+левой стороны $x = \vXmin$ и в углах. Ошибка граничного условия PINN наибольшая на левой стороне
+(последний участок периметра на графике), где возмущение сильнее всего. Контрольная сеть
+приближает границу точнее, так как ей не нужно согласовывать граничные значения с уравнениями.
+
+\fig{residuals.png}{Невязка уравнений импульса и дивергенция PINN с $w_{div} = 1$, ошибка
+граничного условия вдоль периметра (вертикальные линии --- углы квадрата, seed \vSeed)}{fig:res}
+
+% ---------------------------------------------------------------- 8
+\section{Разбор неудачных примеров}
+
+Рисунок~\ref{fig:fail} иллюстрирует два характерных неудачных случая.
+
+Первый --- поперечная скорость $v$ у PINN без штрафа несжимаемости (seed \vSeed). Её
+относительная ошибка \vFailNoDivV{} при ошибке по $u$ \vFailNoDivU. Сеть правильно передаёт знак
+$v$ у левой границы, где значения заданы граничным условием, но внутри области расположение и
+размер зон втекания и оттока искажены (верхний ряд рисунка~\ref{fig:fail}). Физическая причина
+описана в разделе~\ref{sec:ablation}: без $\divu = 0$ поле $v$ ничем не связано с $u$ внутри области, и масса не
+сохраняется: RMS дивергенции \vFailNoDivDiv. Ошибка высокая, но объяснимая: это свойство
+постановки, а не случайный сбой обучения.
+
+Второй --- входная кромка $x = \vXmin$ у основной модели. Наибольшая ошибка скорости на тестовой
+сетке \vFailMaxErr{} достигается в узле $(\vFailMaxX;\ \vFailMaxY)$ на левой границе, а RMS ошибки
+скорости в полосе $x \le -0{,}25$ равна \vFailStripRmse{} против \vFailRestRmse{} в остальной
+области. Амплитуда возмущения $e^{\lambda x}$ на левой стороне равна \vFailAmpLeft, на правой ---
+\vFailAmpRight: градиенты поля, а с ними и вязкие члены со вторыми производными, максимальны у
+входа. Небольшая сеть \vHidden{} при \vMaxSteps{} шагах сглаживает самые резкие участки,
+поэтому абсолютная ошибка растёт к левой границе вместе с амплитудой (нижний график
+рисунка~\ref{fig:fail}). Относительно амплитуды возмущения ошибка там, наоборот, меньше всего.
+Главный недостаток --- нехватка ёмкости сети и шагов, а не неверная физика.
+
+\fig{failures.png}{Неудачные примеры: поле $v$ без штрафа несжимаемости, ошибка скорости
+основной PINN, модуль точной скорости и RMS ошибки по $y$ в зависимости от $x$ вместе с
+амплитудой возмущения (seed \vSeed)}{fig:fail}
+
+% ---------------------------------------------------------------- 9
+\section{Итоговая оценка}
+
+PINN восстановила поле течения Коваснея по уравнениям и граничным значениям скорости с относительной
+ошибкой \vUMain{} по $u$, \vVMain{} по $v$ и \vPMain{} по давлению, без единого измерения внутри области.
+Простая модель того же размера, обученная только по границе, с задачей не справляется: без
+физической невязки внутренняя часть поля не определена.
+
+Вместе с тем у этой задачи известно точное решение, которое вычисляется по
+формулам~\eqref{eq:exact} мгновенно, а одно обучение PINN занимает около \vCPUMain~с CPU. Для
+прямой задачи с известными уравнениями и границей классический численный метод обычно дешевле и
+точнее, но в этой работе он не реализовывался, поэтому количественного сравнения нет. PINN полезнее
+простой модели там, где данных внутри области нет или мало, а уравнения известны: в обратных
+задачах, при неполных граничных данных, при необходимости получить гладкое дифференцируемое
+поле. Цена --- минуты CPU на сеть из нескольких тысяч параметров, чувствительность к весам
+слагаемых потерь (раздел~\ref{sec:ablation}) и необходимость проверять отдельно каждое уравнение системы.
+
+Ограничения: одно число Рейнольдса, одна область, небольшая сеть и бюджет без L-BFGS. Давление
+сравнивается только с точностью до постоянной, а три инициализации дают лишь грубую оценку
+разброса. Ранняя остановка в пределах \vMaxSteps{} шагов не сработала, то есть при большем бюджете
+ошибки, вероятно, были бы меньше.
+
+% ---------------------------------------------------------------- Заключение
+\structural{ЗАКЛЮЧЕНИЕ}
+
+Обучена с нуля в PyTorch нейронная сеть с физической невязкой для стационарных уравнений
+Навье---Стокса на точном течении Коваснея (Re = \vRe). Сеть \vHidden{} с \vNParams{} параметрами
+обучена на \vNColloc{} точках за \vMaxSteps{} шагов Adam на CPU и сопоставлена с точным решением и с
+сетью, обученной только по граничным точкам.
+
+Основные выводы:
+\begin{enumerate}
+\item PINN восстанавливает поле по уравнениям и граничной скорости: $\varepsilon_u = \vUMain$,
+$\varepsilon_v = \vVMain$, $\varepsilon_p = \vPMain$ на отложенной сетке, а та же сеть без физической
+невязки ошибается на величину порядка самого поля;
+\item без штрафа несжимаемости невязка импульса и граничная ошибка остаются малыми, но ошибка
+по $v$ растёт до \vVNoDiv, а RMS дивергенции --- до \vDivNoDiv: хорошие $u, v$ при нарушении
+$\divu = 0$ получить нельзя;
+\item слишком большой вес штрафа ($w_{div} = 10$) при том же бюджете уменьшает дивергенцию, но
+ухудшает остальные слагаемые и поле, поэтому веса слагаемых потерь --- существенный гиперпараметр PINN;
+\item наибольшие ошибки основной модели --- у входной границы, где возмущение и градиенты поля
+максимальны.
+\end{enumerate}
+
+% ---------------------------------------------------------------- Источники
+\structural{СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ}
+\makeatletter
+\renewcommand\@biblabel[1]{#1.}
+\renewenvironment{thebibliography}[1]
+  {\list{\@biblabel{\@arabic\c@enumiv}}%
+   {\settowidth\labelwidth{\@biblabel{#1}}\leftmargin=0pt\itemindent=1.25cm
+    \labelsep=0.5em\itemsep=0pt\parsep=0pt\usecounter{enumiv}%
+    \renewcommand\theenumiv{\@arabic\c@enumiv}}}
+  {\endlist}
+\makeatother
+\let\oldbibitem\bibitem
+\renewcommand{\bibitem}{\stepcounter{srccount}\oldbibitem}
+\begin{thebibliography}{9}
+\bibitem{raissi} Raissi M., Perdikaris P., Karniadakis G.~E. Physics-informed neural networks: A
+deep learning framework for solving forward and inverse problems involving nonlinear partial
+differential equations // Journal of Computational Physics. --- 2019. --- Vol.~378. ---
+P.~686--707. --- DOI: \href{https://doi.org/10.1016/j.jcp.2018.10.045}{10.1016/j.jcp.2018.10.045}.
+\bibitem{kovasznay} Kovasznay L.~I.~G. Laminar flow behind a two-dimensional grid //
+Mathematical Proceedings of the Cambridge Philosophical Society. --- 1948. --- Vol.~44, no.~1.
+--- P.~58--62.
+\bibitem{deepxde} Lu L., Meng X., Mao Z., Karniadakis G.~E. DeepXDE: A deep learning library for
+solving differential equations // SIAM Review. --- 2021. --- Vol.~63, no.~1. --- P.~208--228. Пример Kovasznay flow [Электронный ресурс]. --- URL:
+\url{https://deepxde.readthedocs.io/en/latest/demos/pinn_forward/Kovasznay.flow.html}
+(дата обращения: 07.12.2026).
+\bibitem{nsfnets} Jin X., Cai S., Li H., Karniadakis G.~E. NSFnets (Navier-Stokes flow nets):
+Physics-informed neural networks for the incompressible Navier-Stokes equations // Journal of
+Computational Physics. --- 2021. --- Vol.~426. --- Art.~109951.
+\bibitem{pytorch} Paszke A. et al. PyTorch: An imperative style, high-performance deep learning
+library // Advances in Neural Information Processing Systems 32. --- 2019. --- P.~8024--8035.
+\bibitem{adam} Kingma D.~P., Ba J. Adam: A method for stochastic optimization // International
+Conference on Learning Representations (ICLR). --- 2015.
+\bibitem{sgdr} Loshchilov I., Hutter F. SGDR: Stochastic gradient descent with warm restarts //
+International Conference on Learning Representations (ICLR). --- 2017.
+\bibitem{glorot} Glorot X., Bengio Y. Understanding the difficulty of training deep feedforward
+neural networks // Proceedings of AISTATS. --- 2010. --- P.~249--256.
+\bibitem{goodfellow} Goodfellow I., Bengio Y., Courville A. Deep Learning. --- MIT Press, 2016.
+\bibitem{gost} ГОСТ 7.32-2017. Отчёт о научно-исследовательской работе. Структура и правила
+оформления. --- М.: Стандартинформ, 2017.
+\end{thebibliography}
+
+% ---------------------------------------------------------------- Приложение
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{ПРИЛОЖЕНИЕ А. Воспроизводимость}
+\begin{center}
+\textbf{ПРИЛОЖЕНИЕ А}\\
+(обязательное)\\
+\textbf{Воспроизводимость}
+\end{center}
+
+Команды из корня проекта:
+{\small
+\begin{verbatim}
+uv sync
+uv run ruff format --check .
+uv run ruff check .
+uv run pytest -q
+uv run python run.py
+\end{verbatim}
+}
+Последняя команда выполняет всё: генерацию и проверку данных, пробную тренировку на 10~\% точек,
+обучение всех сетей с нуля, контрольный расчёт, эксперимент с отключением штрафа
+несжимаемости, метрики, графики, таблицы и сборку этого отчёта (\nolinkurl{report/report.pdf}). Пересобрать только PDF из сохранённых результатов можно командой \texttt{uv run python -m kovasznay\_pinn.report}.
+
+Версия кода (commit), контрольные суммы данных (sha256), разбиение, конфигурация, seed,
+версии библиотек и все результаты сохраняются в \nolinkurl{data/processed/metrics.json}.
+Числа и таблицы отчёта берутся только из него. Расчёт выполнен на Python \vPython{}, PyTorch \vLibTorch{},
+seed \vSeed.
+
+\end{document}

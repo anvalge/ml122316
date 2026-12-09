@@ -1,0 +1,543 @@
+% Отчёт по задаче 1 (вариант 11). Оформление по ГОСТ 7.32-2017.
+% Сборка из корня проекта: uv run python -m battery_capacity.report
+% Все числа берутся из generated/*.tex, которые строятся из data/processed/metrics.json.
+\documentclass[14pt,a4paper]{extarticle}
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+\defaultfontfeatures{Ligatures=TeX}
+% Шрифт типа Times (Liberation Serif), если установлен; иначе CMU Serif (есть в Overleaf).
+\IfFontExistsTF{Liberation Serif}{%
+  \setmainfont{Liberation Serif}\setsansfont{Liberation Sans}%
+  \setmonofont[Scale=0.85]{Liberation Mono}%
+  \newfontfamily\cyrillicfont[Ligatures=TeX]{Liberation Serif}%
+  \newfontfamily\cyrillicfonttt[Scale=0.85]{Liberation Mono}}{%
+  \setmainfont{CMU Serif}\setsansfont{CMU Sans Serif}%
+  \setmonofont[Scale=0.85]{CMU Typewriter Text}%
+  \newfontfamily\cyrillicfont[Ligatures=TeX]{CMU Serif}%
+  \newfontfamily\cyrillicfonttt[Scale=0.85]{CMU Typewriter Text}}
+
+\usepackage{amsmath}
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\setlength{\parindent}{1.25cm}
+\usepackage{graphicx}
+\graphicspath{{../data/processed/}}
+\usepackage{float}
+\usepackage{array,longtable,tabularx}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage[labelsep=endash,font=normalsize]{caption}
+\captionsetup[figure]{name=Рисунок,justification=centering}
+\captionsetup[table]{name=Таблица,justification=raggedright,singlelinecheck=false}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{enumitem}
+\setlist{nosep,labelsep=0.5em}
+\setlist[1]{labelindent=1.25cm,leftmargin=0pt,itemindent=*}
+\setlist[2]{leftmargin=1.25cm,labelindent=0pt,itemindent=0pt}
+\usepackage{lastpage}
+\usepackage{totcount}
+\regtotcounter{figure}
+\regtotcounter{table}
+\newtotcounter{srccount}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+\input{generated/values.tex}
+% таблицы подставляются примитивом \@@input, чтобы \hline внутри файла работал
+\makeatletter\newcommand{\inputtab}[1]{\@@input #1 }\makeatother
+
+% Номер страницы внизу по центру; титульный лист включён в нумерацию без номера.
+\pagestyle{plain}
+
+% Разделы: с абзацного отступа, полужирные; структурные элементы — по центру прописными.
+\titleformat{\section}{\normalsize\bfseries}{\hspace*{1.25cm}\thesection}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\hspace*{1.25cm}\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt}{12pt}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+\newcommand{\structural}[1]{%
+  \clearpage\phantomsection\addcontentsline{toc}{section}{#1}%
+  \begin{center}\textbf{#1}\end{center}}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsecfont}{\normalfont}
+\renewcommand{\cftsecpagefont}{\normalfont}
+\renewcommand{\contentsname}{}
+\setlength{\cftbeforesecskip}{0pt}
+
+\newcommand{\Ah}{А$\cdot$ч}
+
+\setlength{\emergencystretch}{3em}
+\begin{document}
+
+% ---------------------------------------------------------------- Титульный лист
+\begin{titlepage}
+\begin{center}
+\textbf{САНКТ-ПЕТЕРБУРГСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ}\\
+Математико-механический факультет
+\end{center}
+\vspace{4cm}
+\begin{center}
+\textbf{ОТЧЁТ}\\[0.5em]
+по дисциплине «Машинное обучение»\\[1em]
+\textbf{ДЕГРАДАЦИЯ Li-ion АККУМУЛЯТОРА}\\[1em]
+Задача 1. Вариант 11. NASA PCoE Battery Data Set\\
+Прогноз разрядной ёмкости по циклам старения
+\end{center}
+\vfill
+\begin{flushright}
+Выполнила: Белая Анастасия, 23.Б12\\
+\end{flushright}
+\vspace{2cm}
+\begin{center}
+Санкт-Петербург\\
+2026
+\end{center}
+\end{titlepage}
+\setcounter{page}{2}
+% ---------------------------------------------------------------- Реферат
+\structural{РЕФЕРАТ}
+
+Отчёт \pageref{LastPage}~с., \total{figure}~рис., \total{table}~табл.,
+\total{srccount}~источн., 1~прил.
+
+ЛИНЕЙНАЯ РЕГРЕССИЯ, РЕГУЛЯРИЗАЦИЯ, КРОСС-ВАЛИДАЦИЯ, ЭКСТРАПОЛЯЦИЯ,
+LI-ION АККУМУЛЯТОР, ДЕГРАДАЦИЯ ЁМКОСТИ
+
+Объект исследования --- циклы старения литий-ионных аккумуляторов 18650 из набора данных
+NASA PCoE. Цель работы --- построить линейные по коэффициентам модели измеренной разрядной
+ёмкости и сравнить интерполяцию внутри наблюдённого старения с экстраполяцией деградации на
+будущие циклы и на другой аккумулятор.
+
+В качестве базовых рассмотрены две модели: среднее значение ёмкости и линейная регрессия по
+номеру цикла. С ними сравнены метод наименьших квадратов по шести характеристикам разрядного
+цикла, физически мотивированная модель на основе заряда $Q = I t$, полиномиальная регрессия и
+регуляризованные модели Ridge, Lasso и Elastic Net. Степень полинома и сила регуляризации
+подобраны блочной кросс-валидацией только на ранних циклах, а поздние циклы и аккумулятор B0018
+использованы лишь для итоговой проверки.
+
+Модель по номеру цикла при случайном разбиении даёт $R^2 = \vCycleRandRTwo$, а на поздних
+циклах $R^2 = \vCycleLateRTwo$. Модели на признаках цикла оценивают ёмкость с ошибкой порядка
+$10^{-3}$~\Ah, но это оценка по измерениям того же цикла, а не прогноз на будущее. Полином
+второй степени лучше на кросс-валидации, но хуже линейной модели на поздних циклах.
+
+% ---------------------------------------------------------------- Содержание
+\structural{СОДЕРЖАНИЕ}
+\makeatletter\@starttoc{toc}\makeatother
+
+% ---------------------------------------------------------------- Введение
+\structural{ВВЕДЕНИЕ}
+
+Ёмкость литий-ионного аккумулятора убывает с каждым циклом заряда и разряда. Оценка текущей
+ёмкости и прогноз её падения нужны для определения остаточного ресурса. В задаче требуется по
+циклам старения предсказать измеренную разрядную ёмкость (\Ah), не перемешивая ранние и
+поздние циклы: обучение проводится на ранней части жизни аккумулятора, проверка --- на поздней
+и на другом аккумуляторе.
+
+Исследовательский вопрос: чем отличается интерполяция внутри наблюдённого
+старения от экстраполяции деградации в будущее. Используемые модели линейны
+по коэффициентам. Стандартизация и полиномиальное расширение входят в
+конвейер обучения и заново настраиваются на каждом фолде, а гиперпараметры
+подбираются только кросс-валидацией на обучающей части. Методы регрессии и
+регуляризации описаны в~\cite{isl,esl}, реализация --- scikit-learn~\cite{sklearn}. Отчёт оформлен по ГОСТ 7.32-2017~\cite{gost}.
+
+% ---------------------------------------------------------------- 1
+\clearpage
+\section{Данные, целевая величина и гипотезы}
+
+\subsection{Источник и условия опыта}
+
+Используется набор BatteryAgingARC-FY08Q4 из NASA PCoE Battery Data Set~\cite{nasa}:
+аккумуляторы B0005, B0006, B0007 и B0018 номинальной ёмкостью 2~\Ah. Их циклировали при
+24~°C. Заряд вёлся постоянным током 1,5~А до 4,2~В, затем постоянным напряжением до тока
+20~мА. Разряд вёлся постоянным током 2~А до 2,7, 2,5, 2,2 и 2,5~В соответственно. Опыт прекращали при
+падении ёмкости на 30~\% (с 2 до 1,4~\Ah). Архив скачивается кодом проекта, контрольная сумма
+sha256 архива и каждого файла \texttt{.mat} сверяется с конфигурацией.
+
+Целевая величина \texttt{capacity\_Ah} --- ёмкость, записанная NASA для каждого разрядного
+цикла. У аккумуляторов B0005--B0007 по \vLateLast{} разрядных циклов, у B0018 --- \vOtherLast{}
+(рисунок~\ref{fig:cap}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{capacity_vs_cycle.png}
+\caption{Ёмкость по разрядным циклам (штриховая линия --- граница обучающей части)}
+\label{fig:cap}
+\end{figure}
+
+На рисунке~\ref{fig:cap} видны скачки ёмкости вверх после пауз в испытаниях: после отдыха
+аккумулятор частично восстанавливает ёмкость.
+
+\subsection{Признаки}
+
+Признаки считаются на участке разряда под нагрузкой (ток больше 1~А). После снятия нагрузки
+напряжение восстанавливается, и эти точки в признаки не входят. Список признаков приведён в
+таблице~\ref{tab:feat}.
+
+\begin{table}[H]
+\caption{Признаки разрядного цикла}
+\label{tab:feat}
+\small
+\begin{tabularx}{\linewidth}{|l|X|l|}
+\hline
+обозначение & смысл & единицы \\ \hline
+\texttt{cycle} & номер разрядного цикла (базовая модель) & --- \\ \hline
+$t_\text{разр}$ & длительность разряда под нагрузкой & с \\ \hline
+$\bar V$ & среднее напряжение & В \\ \hline
+$\bar I$ & средний ток разряда & А \\ \hline
+$T_\text{max}$ & максимальная температура корпуса & °C \\ \hline
+$V_\text{min}$ & минимальное напряжение (отсечка) & В \\ \hline
+$V_\text{max}$ & максимальное напряжение под нагрузкой (начало разряда) & В \\ \hline
+$Q = \bar I\, t_\text{разр} / 3600$ & физический признак: заряд по току & \Ah \\ \hline
+\end{tabularx}
+\end{table}
+
+\subsection{Гипотезы}
+
+До обучения сформулированы три проверяемые гипотезы. Они проверяются только на обучающей
+части.
+
+H1 (счёт заряда). При постоянном токе отданный заряд равен $I t$, поэтому
+$\text{ёмкость} \approx a + b\,Q$ с $b \approx 1$ и $a \approx 0$.
+
+H2 (деградация). Ёмкость убывает с номером цикла: наклон отрицателен у каждого аккумулятора.
+
+H3 (рост внутреннего сопротивления). При постоянном токе старение увеличивает падение
+напряжения $I R$, поэтому среднее напряжение под нагрузкой падает вместе с ёмкостью:
+коэффициент Спирмена между $\bar V$ и ёмкостью положителен у каждого аккумулятора.
+
+% ---------------------------------------------------------------- 2
+\section{Разбиение и протокол}
+
+Данные разбиты на три части. Обучающая часть --- циклы 1--\vTrainLast{} аккумуляторов
+B0005, B0006 и B0007 (\vNTrain{} циклов, первые \vTrainPct~\% срока службы). Первая тестовая
+часть --- поздние циклы \vLateFirst--\vLateLast{} тех же аккумуляторов (\vNLate{} цикла), на ней
+проверяется экстраполяция деградации во времени. Вторая тестовая часть --- все циклы аккумулятора
+B0018 (\vNOther{} цикла), на ней проверяется перенос модели на другой аккумулятор.
+
+Кросс-валидация для выбора степени и $\alpha$ проводится только на обучающей части: GroupKFold
+на \vFolds{} фолдов, группа --- аккумулятор и блок из \vBlock{} соседних циклов. Так соседние
+точки одной траектории не попадают одновременно в обучение и проверку~\cite{isl}.
+
+Конвейер (Pipeline): полиномиальные признаки (при степени больше 1), стандартизация, модель.
+Всё заново обучается на каждом фолде, тестовые части для настройки не используются. Степень
+перебирается среди значений 1, 2 и 3, а $\alpha$ --- от $10^{-6}$ до $10^{1}$ по логарифмической
+сетке из 29 точек. Доля L1 в Elastic Net равна 0,5.
+
+Для сравнения с обычной оценкой интерполяции дополнительно считаются случайная 5-fold
+кросс-валидация по строкам обучающей части и случайное разбиение всех циклов
+B0005--B0007 в пропорции 60/40, по \vNRuns{} запусков (seed \vSeed{} и следующие).
+
+Качество оценивается тремя метриками. Пусть $y_i$ --- измеренная ёмкость, $\hat y_i$ --- прогноз,
+$\bar y$ --- среднее измеренных значений, $n$ --- число циклов в оцениваемой части. Тогда
+\begin{equation}
+\mathrm{MAE} = \frac{1}{n}\sum_{i=1}^{n} \lvert y_i - \hat y_i \rvert,
+\label{eq:mae}
+\end{equation}
+\begin{equation}
+\mathrm{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} (y_i - \hat y_i)^2},
+\label{eq:rmse}
+\end{equation}
+\begin{equation}
+R^2 = 1 - \frac{\sum_{i=1}^{n} (y_i - \hat y_i)^2}{\sum_{i=1}^{n} (y_i - \bar y)^2}.
+\label{eq:r2}
+\end{equation}
+MAE и RMSE измеряются в \Ah, причём RMSE сильнее реагирует на отдельные большие ошибки. $R^2$
+безразмерен: $R^2 = 1$ означает точный прогноз, $R^2 = 0$ --- прогноз не лучше среднего, а
+$R^2 < 0$ --- хуже среднего по оцениваемой части~\cite{isl}.
+
+% ---------------------------------------------------------------- 3
+\section{Модели и метрики}
+
+Все модели линейны по коэффициентам, нелинейность есть только в признаках. Результаты
+приведены в таблицах~\ref{tab:models} и~\ref{tab:mae}, ошибки указаны в \Ah.
+
+\begin{table}[H]
+\caption{RMSE и $R^2$ моделей (\Ah)}
+\label{tab:models}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{|L{3.1cm}|c|c|C|C|C|C|C|}
+\hline
+модель & степ. & $\alpha$ & train RMSE & CV блоч. RMSE & CV случ. RMSE &
+поздние циклы RMSE / $R^2$ & B0018 RMSE / $R^2$ \\ \hline
+\inputtab{generated/tab_models.tex}
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\caption{MAE и $R^2$ на обучении, блочной CV и тестах (\Ah)}
+\label{tab:mae}
+\footnotesize
+\begin{tabularx}{\linewidth}{|L{3.1cm}|C|C|C|C|}
+\hline
+модель & train MAE / $R^2$ & CV MAE / $R^2$ & поздние циклы MAE / $R^2$ & B0018 MAE / $R^2$ \\ \hline
+\inputtab{generated/tab_mae.tex}
+\hline
+\end{tabularx}
+\end{table}
+
+По блочной кросс-валидации выбрана модель \vSelected{} (степень \vSelectedDeg).
+
+Зависимость ошибки от сложности показана на рисунке~\ref{fig:complexity}. У МНК ошибка
+кросс-валидации при степени 1, 2 и 3 равна \vDegOneCV, \vDegTwoCV{} и \vDegThreeCV~\Ah:
+от первой степени ко второй она падает, при третьей растёт, хотя ошибка на обучении продолжает
+уменьшаться. Это переобучение, поэтому третья степень для МНК не оправдана. Lasso и Elastic Net
+выбрали третью степень, но их ошибка кросс-валидации хуже, чем у МНК второй степени, то есть
+выигрыш от третьей степени кросс-валидацией не подтверждён. У регуляризованных моделей ошибка
+кросс-валидации с ростом $\alpha$ в целом растёт, и у всех трёх выбрано нижнее значение сетки
+($\alpha = 10^{-6}$): при \vNTrain{} циклах регуляризация прогноз не улучшает. При больших
+$\alpha$ модель недообучается: Lasso примерно с $\alpha = 0{,}2$, Elastic Net
+примерно с $\alpha = 0{,}3$ обнуляют все коэффициенты и вырождаются в константу.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{error_vs_complexity.png}
+\caption{RMSE на обучении и блочной кросс-валидации в зависимости от степени (МНК) и от
+$\alpha$ при выбранной степени (штриховая линия --- выбранное $\alpha$)}
+\label{fig:complexity}
+\end{figure}
+
+% ---------------------------------------------------------------- 4
+\section{Измеренные и предсказанные значения, остатки}
+
+На рисунке~\ref{fig:pred} сравниваются измеренная ёмкость и прогноз базовой модели по номеру
+цикла и выбранной модели, а на рисунке~\ref{fig:resid} показаны остатки. Тренды остатков
+оценены коэффициентом Спирмена (таблица~\ref{tab:resid}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{measured_vs_predicted.png}
+\caption{Измеренная ёмкость и прогноз: слева модель по номеру цикла, справа выбранная модель.
+Строки сверху вниз: CV на ранних циклах, поздние циклы, аккумулятор B0018. Цвет точки
+показывает номер цикла}
+\label{fig:pred}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{residuals.png}
+\caption{Остатки в зависимости от прогноза, номера цикла и максимальной температуры: слева
+модель по номеру цикла, справа выбранная модель}
+\label{fig:resid}
+\end{figure}
+
+\begin{table}[H]
+\caption{Средний остаток и коэффициенты Спирмена $\rho$ остатка с прогнозом, номером цикла и
+$T_\text{max}$}
+\label{tab:resid}
+\small
+\begin{tabularx}{\linewidth}{|l|L{2.6cm}|C|C|C|C|}
+\hline
+модель & часть & средний остаток, \Ah & $\rho$, прогноз & $\rho$, цикл & $\rho$, $T_\text{max}$ \\ \hline
+\inputtab{generated/tab_residuals.tex}
+\hline
+\end{tabularx}
+\end{table}
+
+У модели по номеру цикла остатки внутри каждого аккумулятора образуют наклонные полосы:
+одна прямая на три аккумулятора не учитывает разную начальную ёмкость, разную скорость
+деградации и скачки после пауз. На поздних циклах и на B0018 появляется систематическое
+смещение.
+
+У выбранной полиномиальной модели на кросс-валидации остатки без заметного тренда. На B0018
+есть умеренная связь остатка с $T_\text{max}$, но сами остатки малы (несколько тысячных
+\Ah).
+На поздних циклах остаток сильно зависит от прогноза: когда ёмкость опускается ниже минимума
+обучающей части, квадратичные члены выводят модель за пределы данных, и прогноз завышен.
+Это и есть экстраполяция: модель применяется вне области, на которой обучена.
+
+% ---------------------------------------------------------------- 5
+\section{Устойчивость коэффициентов}
+
+Устойчивость оценена бутстрепом по блокам из \vBlock{} циклов (\vNBoot{} выборок, seed
+\vSeed) для моделей первой степени на стандартизованных признаках. Значение $\alpha$ для Ridge,
+Lasso и Elastic Net выбрано блочной кросс-валидацией при степени 1. В таблице~\ref{tab:boot} для
+каждого коэффициента приведены медиана, 95-процентный интервал и доля положительных знаков
+(\Ah{} на одно стандартное отклонение признака).
+
+\begin{table}[H]
+\caption{Бутстреп стандартизованных коэффициентов: медиана, интервал, доля знака «+»}
+\label{tab:boot}
+\footnotesize
+\begin{tabularx}{\linewidth}{|l|X|X|X|X|}
+\hline
+\inputtab{generated/tab_bootstrap.tex}
+\end{tabularx}
+\end{table}
+
+Основной вклад даёт длительность разряда: при постоянном токе это почти определение ёмкости
+(гипотеза H1). Этот коэффициент положителен во всех моделях и бутстреп-выборках, а его
+величина почти не зависит от вида регуляризации.
+Коэффициент при $T_\text{max}$ неустойчив: знак меняется, интервал содержит ноль, Lasso его
+зануляет (медиана его бутстреп-оценок равна нулю). Температура коррелирует с длительностью
+разряда и с номером цикла и почти не несёт отдельной информации о ёмкости.
+
+Сильно связаны пары $t_\text{разр}$ и $\bar V$, а также $\bar I$ и $V_\text{min}$. Вторая
+пара --- следствие разных напряжений отсечки у аккумуляторов, то есть эти признаки частично
+кодируют сам аккумулятор. Знаки малых коэффициентов при $V_\text{max}$ и $V_\text{min}$
+устойчивы, но отдельно их физически трактовать нельзя: это поправки к $I t$. Матрица
+корреляций и путь коэффициентов Ridge показаны на рисунке~\ref{fig:corr}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{correlations_ridge_path.png}
+\caption{Корреляции Пирсона на обучающей части и путь коэффициентов Ridge}
+\label{fig:corr}
+\end{figure}
+
+% ---------------------------------------------------------------- 6
+\section{Проверка гипотез}
+
+H1 подтверждена. МНК $\text{ёмкость} = a + b\,Q$ на обучающей части даёт
+$b = \vHOneSlope$ (95-процентный интервал \vHOneSlopeCI) и $a = \vHOneIcpt$~\Ah{} (интервал
+\vHOneIcptCI). Интервал для $b$ содержит 1, для $a$ содержит 0. Физическая модель с одним
+признаком даёт RMSE \vPhysLateRMSE~\Ah{} на поздних циклах.
+
+H2 подтверждена. Наклон ёмкости по циклам обучающей части: B0005 \vHTwoFive, B0006 \vHTwoSix,
+B0007 \vHTwoSeven~\Ah{} за цикл, и все 95-процентные интервалы отрицательны. Наклоны различаются
+почти вдвое, поэтому общая прямая по номеру цикла плохо переносится.
+
+H3 подтверждена для $\bar V$: коэффициент Спирмена с ёмкостью \vHThreeMeanFive, \vHThreeMeanSix{} и
+\vHThreeMeanSeven{} для B0005, B0006, B0007. Для $V_\text{max}$ связь неоднозначна
+(\vHThreeMaxFive, \vHThreeMaxSix, \vHThreeMaxSeven), так что напряжения в начале разряда для оценки
+старения недостаточно.
+
+% ---------------------------------------------------------------- 7
+\section{Интерполяция и экстраполяция}
+
+В таблице~\ref{tab:interp} обычная оценка интерполяции (случайное разбиение и случайная
+кросс-валидация) сравнивается с отложенными проверками варианта: поздние циклы и другой
+аккумулятор.
+
+\begin{table}[H]
+\caption{Интерполяция и экстраполяция (\Ah)}
+\label{tab:interp}
+\small
+\begin{tabularx}{\linewidth}{|L{3.6cm}|X|C|c|}
+\hline
+модель & оценка & RMSE & $R^2$ \\ \hline
+\inputtab{generated/tab_interp.tex}
+\end{tabularx}
+\end{table}
+
+Случайное разбиение завышает качество. Для модели по номеру цикла оно даёт
+$R^2 = \vCycleRandRTwo$, а при прогнозе будущих циклов $R^2 = \vCycleLateRTwo$: модель почти не
+лучше среднего по тесту. У выбранной модели ошибка на поздних циклах (\vSelLateRMSE~\Ah) в
+\vLateRatio{} раза больше оценки случайного разбиения (\vSelRandRMSE~\Ah). Причина в том, что
+соседние циклы одной траектории почти одинаковы, и при случайном разбиении тест
+«подсматривает» в соседей.
+
+Экстраполяция по номеру цикла не работает: деградация нелинейна и различается у
+аккумуляторов, есть скачки восстановления ёмкости после пауз.
+
+Признаки цикла переносятся хорошо, но это не прогноз будущего. Длительность разряда и ток
+измеряются в том же цикле, что и ёмкость, и $I t$ по сути и есть ёмкость (H1). Такая модель
+оценивает ёмкость по измерениям текущего цикла и переносится и на поздние циклы, и на другой
+аккумулятор (RMSE \vSelOtherRMSE~\Ah{} на B0018).
+
+Сложность вредит экстраполяции. Полином второй степени лучше линейной модели на
+кросс-валидации (\vSelCV{} против \vLinCV~\Ah), но хуже на поздних циклах (\vSelLateRMSE{}
+против \vLinLateRMSE~\Ah). Выбор по кросс-валидации на ранних циклах отражает только
+интерполяцию.
+
+% ---------------------------------------------------------------- 8
+\section{Ограничения}
+
+Используются четыре аккумулятора одной серии при 24~°C, поэтому выводы не переносятся на
+другие температуры и токи. Признаки $V_\text{min}$ и $\bar I$ частично кодируют аккумулятор
+через напряжение отсечки, при этом отсечка B0018 (2,5~В) лежит внутри обучающего диапазона. Lasso и
+Elastic Net при $\alpha$ у нижней границы сетки не всегда достигают допуска сходимости, но на
+выбор модели это не влияет, так как их ошибка кросс-валидации хуже, чем у МНК.
+
+% ---------------------------------------------------------------- Заключение
+\structural{ЗАКЛЮЧЕНИЕ}
+
+Построены и сравнены линейные по коэффициентам модели разрядной ёмкости Li-ion аккумулятора:
+базовые, МНК, физически мотивированная, полиномиальная, Ridge, Lasso и Elastic Net. Степень и
+регуляризация выбраны блочной кросс-валидацией на ранних циклах, и по ней лучшей оказалась модель
+\vSelected{} степени \vSelectedDeg.
+
+Основные выводы:
+\begin{enumerate}
+\item случайное разбиение циклов завышает качество: для модели по номеру цикла $R^2$ падает с
+\vCycleRandRTwo{} до \vCycleLateRTwo{} при честном прогнозе поздних циклов;
+\item ёмкость почти точно равна заряду $I t$ (гипотеза H1), поэтому модели на признаках цикла
+оценивают её с ошибкой порядка $10^{-3}$~\Ah{} и переносятся на другой аккумулятор, но не
+прогнозируют будущую деградацию;
+\item усложнение модели (полином второй степени) улучшает интерполяцию, но ухудшает
+экстраполяцию на поздние циклы;
+\item регуляризация на этих данных не улучшает прогноз, а Lasso зануляет коэффициент при
+слабо информативном признаке $T_\text{max}$.
+\end{enumerate}
+
+% ---------------------------------------------------------------- Источники
+\structural{СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ}
+\makeatletter
+\renewcommand\@biblabel[1]{#1.}
+\renewenvironment{thebibliography}[1]
+  {\list{\@biblabel{\@arabic\c@enumiv}}%
+   {\settowidth\labelwidth{\@biblabel{#1}}\leftmargin=0pt\itemindent=1.25cm
+    \labelsep=0.5em\itemsep=0pt\parsep=0pt\usecounter{enumiv}%
+    \renewcommand\theenumiv{\@arabic\c@enumiv}}}
+  {\endlist}
+\makeatother
+\let\oldbibitem\bibitem
+\renewcommand{\bibitem}{\stepcounter{srccount}\oldbibitem}
+\begin{thebibliography}{9}
+\bibitem{nasa} Saha B., Goebel K. Battery Data Set // NASA Prognostics Data Repository, NASA
+Ames Research Center, Moffett Field, CA, 2007 [Электронный ресурс]. --- URL:
+\url{https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/}
+(дата обращения: 29.11.2026).
+\bibitem{isl} James G., Witten D., Hastie T., Tibshirani R., Taylor J. An Introduction to
+Statistical Learning with Applications in Python. --- Springer, 2023.
+\bibitem{esl} Hastie T., Tibshirani R., Friedman J. The Elements of Statistical Learning. ---
+2nd ed. --- Springer, 2009.
+\bibitem{sklearn} Pedregosa F. et al. Scikit-learn: Machine Learning in Python // Journal of
+Machine Learning Research. --- 2011. --- Vol. 12. --- P. 2825--2830.
+\bibitem{gost} ГОСТ 7.32-2017. Отчёт о научно-исследовательской работе. Структура и правила
+оформления. --- М.: Стандартинформ, 2017.
+\end{thebibliography}
+
+% ---------------------------------------------------------------- Приложение
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{ПРИЛОЖЕНИЕ А. Воспроизводимость}
+\begin{center}
+\textbf{ПРИЛОЖЕНИЕ А}\\
+\textbf{Воспроизводимость}
+\end{center}
+
+Команды из корня проекта:
+{\small
+\begin{verbatim}
+uv sync
+uv run ruff format --check .
+uv run ruff check .
+uv run pytest -q
+uv run python -m battery_capacity.train --config configs/default.toml
+\end{verbatim}
+}
+Последняя команда выполняет всё: скачивание и проверку данных, построение признаков,
+разбиение, подбор степени и $\alpha$, обучение, метрики, графики, таблицы и сборку этого
+отчёта. Пересобрать только PDF из сохранённых результатов можно командой
+{\small
+\begin{verbatim}
+uv run python -m battery_capacity.report
+\end{verbatim}
+}
+Версия кода (commit), контрольные суммы данных (SHA-256), разбиение, конфигурация, seed,
+версии библиотек и все результаты сохраняются в файле
+{\small
+\begin{verbatim}
+data/processed/metrics.json
+\end{verbatim}
+}
+Числа и таблицы отчёта берутся только из него. Расчёт выполнен на Python \vPython{},
+scikit-learn \vLibScikitlearn{}, seed \vSeed.
+
+\end{document}
