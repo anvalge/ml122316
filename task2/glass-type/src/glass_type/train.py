@@ -807,6 +807,19 @@ def main(argv=None):
     bc = boosting_curve(cfg, search["boosting"]["best_params"], Xtr, ytr)
     inf = influence(cfg, search, Xtr, ytr)
 
+    if not args.no_report:
+        from .extended import main as additional_experiment
+
+        additional_experiment()
+        from .nested import main as nested_cv
+        from .sensitivity import main as sensitivity
+
+        nested_cv()
+        sensitivity()
+        from .diagnosis import main as diagnosis
+
+        diagnosis()
+
     print("оценка на тесте (один раз)", flush=True)
     test, fitted, sc = test_eval(cfg, models, Xtr, ytr, Xte, yte)
     f = fitted[final]

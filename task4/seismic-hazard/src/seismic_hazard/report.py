@@ -559,6 +559,21 @@ def main(argv=None):
     args = ap.parse_args(argv)
     tex = Path(args.tex)
     write_generated(args.metrics, tex.parent)
+    from time import perf_counter
+
+    from seismic_hazard.timing import write_elapsed
+
+    start_extra = perf_counter()
+    from seismic_hazard.supplement import generate
+
+    generate()
+    from seismic_hazard.limits_report import generate as generate_limits
+
+    generate_limits()
+    from seismic_hazard.decision_report import generate as generate_decision
+
+    generate_decision()
+    write_elapsed(perf_counter() - start_extra)
     build = tex.parent / "build"
     subprocess.run(
         [

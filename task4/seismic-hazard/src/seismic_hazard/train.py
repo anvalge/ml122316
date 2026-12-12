@@ -1000,6 +1000,9 @@ def main(argv=None):
     if not args.no_report:
         from seismic_hazard import report
 
+        from .timing import main as timed_experiment
+
+        timed_experiment()
         report.main([])
 
 

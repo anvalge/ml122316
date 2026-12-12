@@ -112,7 +112,7 @@ def _linear_layers(net):
     return [m for m in net if isinstance(m, nn.Linear)]
 
 
-def train_net(X_fit, y_fit, X_val, y_val, hp, seed, task="binary"):
+def train_net(X_fit, y_fit, X_val, y_val, hp, seed, task="binary", loss_override=None):
     """Явный цикл обучения с ранней остановкой.
 
     hp: hidden, activation, optimizer, lr, momentum, batch_size (0 --- весь набор),
@@ -129,6 +129,8 @@ def train_net(X_fit, y_fit, X_val, y_val, hp, seed, task="binary"):
     yv = torch.as_tensor(np.asarray(y_val), dtype=torch.float32).reshape(-1, 1)
     net = make_net(Xf.shape[1], hp["hidden"], hp["activation"], hp.get("dropout", 0.0))
     loss_fn = nn.BCEWithLogitsLoss() if task == "binary" else nn.MSELoss()
+    if loss_override is not None:
+        loss_fn = loss_override
     opt = make_optimizer(
         hp["optimizer"], net.parameters(), hp["lr"], hp["weight_decay"], hp.get("momentum", 0.9)
     )

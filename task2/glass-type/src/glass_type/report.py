@@ -336,6 +336,15 @@ def main(argv=None):
     args = ap.parse_args(argv)
     tex = Path(args.tex)
     write_generated(args.metrics, tex.parent / "generated")
+    from glass_type.supplement import generate
+
+    generate()
+    from glass_type.validation_report import generate as validation_report
+
+    validation_report()
+    from glass_type.diagnosis_report import generate as diagnosis_report
+
+    diagnosis_report()
     build = tex.parent / "build"
     subprocess.run(
         [
