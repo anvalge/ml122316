@@ -288,6 +288,7 @@ def fit_predict(kind, spec, X_tr, y_tr, X_ev, y_ev, split_seed, init_seed, val_s
     if kind == "net":
         res = train_net(Xf, y_tr[i_fit], Xv, y_tr[i_val], spec, init_seed)
         s_val = sigmoid(predict_net(res["net"], Xv))
+        out["val_score"] = s_val.tolist()
         s_ev = sigmoid(predict_net(res["net"], Xe))
         out.update(
             history=res["history"],

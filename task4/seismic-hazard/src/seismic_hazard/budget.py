@@ -40,17 +40,18 @@ def main():
     for name, label in [("logreg", "Регрессия"), ("hgb", "Бустинг"), (d["selected"], "MLP")]:
         run = d["test"][name]["runs"][0]
         real = []
-        if "ev_score" in run:
+        if name == d["selected"]:
+            z = np.asarray(run["val_score"])
             s = np.array(run["ev_score"])
         else:
             m = make_baseline(name, seed).fit(pre.transform(x.iloc[f]), y[f])
             z = m.predict_proba(pre.transform(x.iloc[v]))[:, 1]
             s = m.predict_proba(pre.transform(x.iloc[t]))[:, 1]
-            for k in budgets:
-                h = threshold_for_fpr(z, y[v], k / n)
-                real.append(
-                    [int(sum((s > h) & (y[t] == 0))), int(sum((s > h) & (y[t] == 1))), float(h)]
-                )
+        for k in budgets:
+            h = threshold_for_fpr(z, y[v], k / n)
+            real.append(
+                [int(sum((s > h) & (y[t] == 0))), int(sum((s > h) & (y[t] == 1))), float(h)]
+            )
         assert (
             confusion_matrix(y[t], s > run["threshold"]).tolist() == run["metrics"]["confusion"]
         ), name

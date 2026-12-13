@@ -889,6 +889,7 @@ def main(argv=None):
                     **(
                         {
                             "history": r["history"],
+                            "val_score": r["val_score"],
                             "best_epoch": r["best_epoch"],
                             "stop_epoch": r["stop_epoch"],
                             "n_params": r["n_params"],

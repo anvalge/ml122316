@@ -478,7 +478,6 @@ def tab_sens(m):
 def tab_paired(m):
     sel = m["selected"]
     pairs = [
-        (f"{sel}-logreg", f"{NAMES[sel]} $-$ лог. регрессия"),
         ("narrow-logreg", "MLP узкая $-$ лог. регрессия"),
         ("wide-logreg", "MLP широкая $-$ лог. регрессия"),
         ("hgb-logreg", "бустинг $-$ лог. регрессия"),
