@@ -16,9 +16,29 @@ def main(*, quick=False):
     fuel.daily(pd.read_parquet(AUD / "inputs.parquet"))
     diagnostics.main()
     if not quick:
-        from . import full
+        from . import (
+            audit,
+            bias,
+            full,
+            physics,
+            propulsion,
+            stability,
+            trials,
+            verify_physics,
+            verify_stability,
+            verify_trials,
+        )
 
         full.main()
+        physics.main()
+        verify_physics.audit()
+        propulsion.main()
+        bias.main()
+        trials.main()
+        verify_trials.audit()
+        stability.main()
+        verify_stability.audit()
+        audit.audit()
 
 
 if __name__ == "__main__":

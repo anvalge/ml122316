@@ -51,6 +51,7 @@ for key, x in [
     ("nNeg", a.loc["negative", "n"]),
     ("nPair", a.loc["zero", "zero_pair"]),
     ("nOpp", a.loc["negative", "opposite"]),
+    ("nAgree", read("mechanical_balance").set_index("group").loc["steady", "same_1pct"]),
     ("nRev", read("mechanical_balance").set_index("group").loc["negative", "reverse_1pct"]),
 ]:
     val(key, integer(x))
