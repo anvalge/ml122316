@@ -1,0 +1,20 @@
+# Параметры эксперимента. Курсовая: прогноз мощности на валу и расхода топлива судна.
+
+[data]
+# Сводная таблица датчиков торгового судна за 2024 год (36 величин, отметки времени UTC).
+raw_file = "data/raw/final_sensor_table_sorted.csv"
+sha256 = "51abd6978b8d40199bd7c9e96f9c4c4f9f34bc3527bdc1da8eae15589221618a"
+
+[noon]
+"N01_January_Data_with_Corrected_Fuel_Type.csv" = "a0e97a9c80a3e40545e305e003bb622e77ab4923a1dc564b291f701ad06dca68"
+"N02_February_Data_with_Propulsion_and_Fuel.csv" = "2a1c29e912873b4d6964635aa719559795d6d596409e8bb6596dff1bbddd6cd9"
+"N03_March_Data_with_Propulsion_and_Fuel.csv" = "e975c4470a9cf2f49dc999e34aca044c4341932531fc775ca07018cca30904d5"
+"N04_April_Data_with_Propulsion_and_Fuel.csv" = "d3186338a1bbfbd235edc6d5c51e736a49d473be5276db6317c662e673c53949"
+"N05_May_Data_with_Propulsion_and_Fuel.csv" = "0d1ff779d73c438ae4963dbd21aed5605c698e83c6352e8a037c1d58847fc63c"
+"N06_June_Data_with_Propulsion_and_Fuel.csv" = "e18b9a9d2511250902ba16f3446d679739ce82c88ec67d51c394259eaa470f0d"
+"N07_July_Data_with_Propulsion_and_Fuel.csv" = "5ba1e671404243fbb9fe23b7a1acdaeea5942db37a4842975bd98c191f47edc8"
+"N08_August_Data_with_Propulsion_and_Fuel.csv" = "de8da7184e6c8105cbad76e36b1ae348062eede01e79ee13581397b04f2244cb"
+"N09_September_Data_with_Propulsion_and_Fuel.csv" = "be6fba8ba6af93a6639b0ebde370f9e81f3c8b458f280417e40371bc5918def8"
+"N10_October_Data_with_Propulsion_and_Fuel.csv" = "eb2369bf0fff3d272f72c74f5ab871149467fe8f563f0fbbacdedfc318d98454"
+"N11_November_Data_with_Propulsion_and_Fuel.csv" = "ee60ed956fc92f379acbcf737eca82d52a72e5af8a15382be9f685e3f26b36d7"
+"N12_December_Data_with_Propulsion_and_Fuel.csv" = "6f3dc13422d4b80a379a49743de511342d1c8ab87fb973ab3519044d69291feb"
